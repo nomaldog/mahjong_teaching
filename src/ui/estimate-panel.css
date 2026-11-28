@@ -1,0 +1,44 @@
+.estimate-panel, .estimate-review {
+  margin-block: .75rem;
+  padding: .7rem;
+  border: 1px solid #9ac8d058;
+  border-radius: .5rem;
+  background: #0c2331;
+  color: #eefafa;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+.estimate-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem .65rem;
+}
+.estimate-heading h3 { margin: 0; font-size: 1rem; }
+.estimate-heading span, .estimate-note, .estimate-result > p, .estimate-pair small {
+  color: #bfdce1;
+  margin: .25rem 0;
+}
+.estimate-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .45rem; }
+.estimate-actions button, .estimate-review select {
+  min-height: 44px;
+  padding: .4rem .65rem;
+  border: 1px solid #8fbbc5;
+  border-radius: .4rem;
+  background: #224755;
+  font-weight: 700;
+}
+.estimate-actions button:hover { background: #315c69; }
+.estimate-pairs, .estimate-samples { margin: .4rem 0; padding: 0; list-style: none; display: grid; gap: .4rem; }
+.estimate-pair, .estimate-samples li { display: grid; gap: .15rem; padding: .4rem; border-radius: .25rem; background: #13323f; }
+.estimate-pair strong, .estimate-hold { color: #f5d482; }
+.estimate-pair b, .estimate-samples small { font-size: .8rem; }
+.estimate-range { position: relative; height: .85rem; margin-inline: .25rem; }
+.estimate-range-zero, .estimate-range-mean, .estimate-range-band { position: absolute; }
+.estimate-range-zero { left: 50%; top: 0; height: 100%; border-left: 1px dashed #b1ccd3; }
+.estimate-range-band { top: 45%; height: 3px; min-width: 2px; background: #98e3e1; }
+.estimate-range-mean { top: .12rem; width: .6rem; height: .6rem; border-radius: 50%; background: #e9f5f4; transform: translateX(-50%); }
+.estimate-review label { display: grid; gap: .25rem; margin-top: .5rem; }
+.estimate-review select { max-width: 100%; width: 100%; }
+.estimate-review summary { cursor: pointer; font-weight: 750; min-height: 32px; }

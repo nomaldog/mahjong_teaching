@@ -87,6 +87,8 @@ export interface RecordedMatchEngine extends MatchEngine {
   step(replay?: StepRecord): boolean;
   lastStep(): StepRecord | null;
   record(): MatchRecord;
+  referenceAction(): Action | undefined;
+  roundEvidence(): { won: boolean; dealtIn: boolean };
   wallsSince(index: number): RoundWallRecord[];
 }
 
@@ -176,7 +178,7 @@ function cleanTile(value: string): string {
 
 function expandTiles(value: string): string[] {
   const tiles: string[] = [];
-  for (const group of value.match(/[mpsz]\d+/g) ?? []) {
+  for (const group of value.replace(/[+=-]/g, '').match(/[mpsz]\d+/g) ?? []) {
     for (const rank of group.slice(1)) tiles.push(`${group[0]}${rank}`);
   }
   return tiles;
@@ -244,7 +246,7 @@ function seededTiles(seed: number): PhysicalTileRecord[] {
   return tiles;
 }
 
-function jantamaRule(): CoreRule {
+export function jantamaRule(): CoreRule {
   return Majiang.rule({
     '配給原点': 25000,
     '順位点': ['15.0', '5.0', '-5.0', '-15.0'],
@@ -399,7 +401,7 @@ class EastMatchEngine implements RecordedMatchEngine {
         score: core.defen[seat] ?? 25000,
         river: (river?._pai ?? []).map((tile, index) => this.riverTile(seat, tile, index)),
         melds: (hand?._fulou ?? []).map((meld, index) => this.meldTiles(seat, meld, index)),
-        meldCodes: seat === this.config.human ? [...(hand?._fulou ?? [])] : undefined,
+        meldCodes: [...(hand?._fulou ?? [])],
         concealedCount: handCount(hand),
         riichi: hand?.lizhi ?? false,
       };
@@ -425,6 +427,7 @@ class EastMatchEngine implements RecordedMatchEngine {
       })),
       decision: this.human?.decision ?? null,
       ronRestricted: hasRound && !this.players[this.config.human].simple._neng_rong,
+      publicEvents: this.human ? this.publicEvents() : undefined,
       result: this.result,
       final: this.final,
     };
@@ -454,6 +457,24 @@ class EastMatchEngine implements RecordedMatchEngine {
     callback(clone(reply));
     this.recordInput(event);
     return true;
+  }
+
+  /** Fixed-seat policy decision for offline held-out self-play, not coach input. */
+  referenceAction(): Action | undefined {
+    const pending = this.human;
+    if (!pending) return undefined;
+    const reply = this.players[this.config.human].simple.selectedReply;
+    return pending.decision.actions.find(action => sameReply(pending.replies.get(action.id) ?? {}, reply));
+  }
+
+  /** Public result events at the end of the round, used only for offline calibration. */
+  roundEvidence() {
+    const wins = (this.game._paipu.log.at(-1) ?? []).flatMap(event => {
+      const win = event.hule as { l: number; baojia?: number | null } | undefined;
+      return win ? [win] : [];
+    });
+    const humanWind = this.game.model.player_id.indexOf(this.config.human);
+    return { won: wins.some(win => win.l === humanWind), dealtIn: wins.some(win => win.baojia === humanWind) };
   }
 
   step(replay?: StepRecord): boolean {
@@ -613,7 +634,38 @@ class EastMatchEngine implements RecordedMatchEngine {
     }
     const from = prompt.fromWind == null ? undefined : asSeat(this.game.model.player_id[prompt.fromWind]);
     const offered = prompt.offered && from != null ? this.offeredTile(from, prompt.offered) : undefined;
-    this.human = { callback, replies, decision: { id, seat, actions, offered, from } };
+    const window = ({
+      zimo: 'draw', dapai: 'discard', fulou: 'after-call', gang: 'kan',
+    } as const)[prompt.status];
+    this.human = { callback, replies, decision: { id, seat, actions, offered, from, window } };
+  }
+
+  private publicEvents(): NonNullable<MatchView['publicEvents']> {
+    const log = this.game._paipu.log.at(-1) ?? [];
+    const ids = this.game.model.player_id;
+    const events: NonNullable<MatchView['publicEvents']> = [];
+    for (const entry of log) {
+      const draw = (entry.zimo ?? entry.gangzimo) as { l: number; p: string } | undefined;
+      const discard = entry.dapai as { l: number; p: string } | undefined;
+      const meld = (entry.fulou ?? entry.gang) as { l: number; m: string } | undefined;
+      const indicator = entry.kaigang as { baopai: string } | undefined;
+      if (draw) {
+        const seat = asSeat(ids[draw.l]);
+        events.push(seat === this.config.human
+          ? { type: 'draw', seat, code: cleanTile(draw.p), replacement: !!entry.gangzimo }
+          : { type: 'draw', seat, replacement: !!entry.gangzimo });
+      } else if (discard) {
+        events.push({
+          type: 'discard', seat: asSeat(ids[discard.l]), code: cleanTile(discard.p),
+          drawn: discard.p.includes('_'), riichi: discard.p.includes('*'),
+        });
+      } else if (meld) {
+        events.push({ type: entry.fulou ? 'meld' : 'kan', seat: asSeat(ids[meld.l]), meld: meld.m });
+      } else if (indicator?.baopai) {
+        events.push({ type: 'dora', code: indicator.baopai });
+      }
+    }
+    return events;
   }
 
   private toAction(

@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type {
   CallShape, CoachAnalysis, CoachDiscard, CoachMark, RiskEvidence, RonOption, Shape,
 } from '../coach/types';
@@ -15,6 +16,7 @@ interface CoachPanelProps {
   onExplain: () => void;
   onClose: () => void;
   onRiver: (mark: CoachMark) => void;
+  estimate?: ReactNode;
 }
 
 const WINDS = ['東', '南', '西', '北'];
@@ -323,7 +325,7 @@ function CallComparison({ calls, visibility, selectedActionId }: {
   </>;
 }
 
-export default function CoachPanel({ view, analysis, selectedActionId, mode, onExplain, onClose, onRiver }: CoachPanelProps) {
+export default function CoachPanel({ view, analysis, selectedActionId, mode, onExplain, onClose, onRiver, estimate }: CoachPanelProps) {
   const heading = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -359,6 +361,10 @@ export default function CoachPanel({ view, analysis, selectedActionId, mode, onE
       </button>
     </header>
     <div className="coach-body">
+      {!isQuestion && estimate && <details className="coach-detail">
+        <summary>期待値を詳しく比較</summary>
+        {estimate}
+      </details>}
       {isQuestion ? <>
         <p className="coach-question">{question(view)}</p>
         <button className="coach-primary" type="button" onClick={onExplain}>候補を比較</button>

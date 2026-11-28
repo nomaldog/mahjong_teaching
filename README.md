@@ -11,7 +11,9 @@ npm ci
 npm run dev
 ```
 
-Vite が表示した URL の `/mahjong_teaching/` を開く。CPU 3 席との四人東風戦を端末内に保存・再開できる。段階2では卓の「考えるヒント」「打牌を比較」から、公開情報を使って手の速さと守備の根拠を比べられる。URLの末尾に `#practice` を付けると、保存中の対局に触れずに固定局面を試せる。期待値と勝率の検証、復習、本番公開は後続の段階で扱う。[段階1の確認手順](docs/phase-1-checklist.md) ／ [段階2の確認手順](docs/phase-2-checklist.md)
+Vite が表示した URL の `/mahjong_teaching/` を開く。CPU 3 席との四人東風戦を端末内に保存・再開できる。自分の手番では卓上にリアルタイムの助言を表示し、「打牌を比較」から手の速さ・守備根拠や、基準CPUでの推定局収支を比べられる。URLの末尾に `#practice` を付けると、保存中の対局に触れずに固定局面を試せる。
+
+[段階1の確認手順](docs/phase-1-checklist.md) ／ [段階2の確認手順](docs/phase-2-checklist.md) ／ [段階3の確認手順](docs/phase-3-checklist.md)
 
 ![東1局9巡目。北家の現物である四筒を切ると最大4枚待ち。無筋の五筒を切ると最大8枚待ち。どちらもテンパイ。](docs/decision-overview.svg)
 

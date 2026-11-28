@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createMatch } from './engine/game';
 import type { RecordedMatchEngine, RoundWallRecord } from './engine/game';
 import type { Levels, MatchConfig, MatchEvent, MatchView, Seat } from './engine/types';
+import { recordReview } from './estimate/position';
+import type { ReviewItem } from './estimate/types';
 import { appendEvent, claimMatch, hasActiveMatch, openMatches, ownsMatch, readActiveMatch, SaveConflict, startMatch, UnreadableMatch } from './storage/matches';
 import type { SavedEvent, SavedMatch } from './storage/matches';
 import GameScreen from './ui/GameScreen';
@@ -15,6 +17,7 @@ interface Session {
   engine: RecordedMatchEngine;
   saved: SavedMatch | null;
   wallCount: number;
+  review: ReviewItem[];
 }
 
 function newConfig(levels: Levels): MatchConfig {
@@ -33,13 +36,24 @@ function verifyWalls(actual: RoundWallRecord[], expected: RoundWallRecord[]) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new UnreadableMatch('Wall replay mismatch');
 }
 
-async function restore(saved: SavedMatch, events: SavedEvent[]): Promise<{ engine: RecordedMatchEngine; levels: Levels; wallCount: number }> {
+function remember(items: ReviewItem[], item: ReviewItem | null) {
+  if (item) {
+    items.unshift(item);
+    if (items.length > 32) items.pop();
+  }
+}
+
+async function restore(saved: SavedMatch, events: SavedEvent[]): Promise<{
+  engine: RecordedMatchEngine; levels: Levels; wallCount: number; review: ReviewItem[];
+}> {
   const engine = createMatch(saved.config);
+  const review: ReviewItem[] = [];
   let levels = saved.config.levels;
   verifyWalls(engine.wallsSince(0), saved.initialWalls);
   let wallCount = saved.initialWalls.length;
   for (let i = 0; i < events.length; i++) {
     const { operation, walls } = events[i];
+    if (operation.type === 'action') remember(review, recordReview(engine.view(), operation.actionId));
     const ok = operation.type === 'engine-step' ? engine.step(operation.step) : engine.apply(operation);
     if (!ok) throw new UnreadableMatch('Invalid replay action');
     if (operation.type === 'levels') levels = operation.levels;
@@ -47,7 +61,7 @@ async function restore(saved: SavedMatch, events: SavedEvent[]): Promise<{ engin
     wallCount += walls.length;
     if (i % 64 === 63) await new Promise<void>(resolve => setTimeout(resolve, 0));
   }
-  return { engine, levels, wallCount };
+  return { engine, levels, wallCount, review };
 }
 
 export default function App() {
@@ -172,7 +186,7 @@ export default function App() {
       } catch {
         // Storage failure must not end the session.
       }
-      session.current = { engine, saved, wallCount: initialWalls.length };
+      session.current = { engine, saved, wallCount: initialWalls.length, review: [] };
       if (saved) {
         setHasResume(true);
         announce(saved);
@@ -194,7 +208,7 @@ export default function App() {
         }
         const restored = await restore(record.match, record.events);
         const saved = await claimMatch(database.current, record.match);
-        session.current = { engine: restored.engine, saved, wallCount: restored.wallCount };
+        session.current = { engine: restored.engine, saved, wallCount: restored.wallCount, review: restored.review };
         setLevels(restored.levels);
         setNotice(null);
         announce(saved);
@@ -231,8 +245,10 @@ export default function App() {
     run(async () => {
       const current = session.current;
       if (!current) return;
+      const review = event.type === 'action' ? recordReview(current.engine.view(), event.actionId) : null;
       if (!current.engine.apply(event)) throw new Error('Rejected validated action');
       if (await save(current, event)) {
+        remember(current.review, review);
         if (event.type === 'levels') setLevels(event.levels);
         refresh(view ?? undefined);
       }
@@ -259,6 +275,7 @@ export default function App() {
     hasResume={hasResume}
     busy={busy}
     notice={notice}
+    review={session.current?.review}
     onStart={start}
     onResume={resume}
     onAction={(decisionId, actionId) => dispatch({ type: 'action', decisionId, actionId })}

@@ -325,6 +325,62 @@ test('practice comparison shows the two waits and never changes the pending disc
   await expect(board).toHaveCount(0);
 });
 
+test('live teaching updates counts and river evidence without confirming the tile', async ({ page, isMobile }) => {
+  await page.goto('./#practice');
+  const live = page.getByTestId('live-coach');
+  const board = decisionBoard(page);
+  const four = board.locator('button[data-tile-id]:has([data-code="p4"])');
+  const five = board.locator('button[data-tile-id]:has([data-code="p5"])').first();
+  const focus = live.locator('[data-live-role="focus"]');
+  await expect(live).toBeVisible();
+  await expect(board.locator('[data-coach-badge="efficiency"]')).toHaveCount(1);
+  await expect(four).toHaveAttribute('data-coach-badge', 'safety');
+  await activate(four, isMobile);
+  await expect(focus).toContainText('四筒');
+  await expect(focus).toContainText(/最大\s*4枚/);
+  await expect(live.locator('[data-live-role="efficiency"]')).toContainText(/最大\s*8枚/);
+  await expect(live.locator('[data-live-bar]')).toHaveCount(2);
+  await expect(board.locator('.river-tile--coach [data-code="p4"]')).toHaveCount(1);
+  await checkPlayfield(page, isMobile);
+  if (!isMobile) {
+    await five.hover();
+    await expect(focus).toContainText('五筒');
+    await expect(board.locator('.river-tile--coach')).toHaveCount(0);
+    await expect(four).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.move(0, 0);
+    await expect(focus).toContainText('四筒');
+  }
+  await expect(page.getByTestId('human-river').locator('.river-tile')).toHaveCount(8);
+});
+
+test('the worker estimates paired outcomes before and after the same decision', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The extended worker job is exercised once on desktop.');
+  test.setTimeout(105_000);
+  await page.goto('./#practice');
+  const board = decisionBoard(page);
+  await board.locator('button[data-tile-id]:has([data-code="p4"])').click();
+  await board.getByRole('button', { name: '打牌を比較', exact: true }).click();
+  const panel = page.locator('.coach-panel');
+  await panel.getByText('期待値を詳しく比較', { exact: true }).click();
+  const estimate = panel.getByRole('region', { name: '推定局収支' });
+  await estimate.getByRole('button', { name: '期待値を試算（128世界）' }).click();
+  await estimate.getByRole('button', { name: '試算を取り消す' }).click();
+  await expect(estimate.getByText('試算を取り消しました。')).toBeVisible();
+  await estimate.getByRole('button', { name: '期待値を試算（128世界）' }).click();
+  await expect(estimate.getByText('比較した候補の中で · 128世界')).toBeAttached({ timeout: 14_000 });
+  await estimate.getByRole('button', { name: '追加解析（1,024世界）' }).click();
+  await expect(estimate.getByText('比較した候補の中で · 1,024世界')).toBeAttached({ timeout: 65_000 });
+  const range = estimate.locator('.estimate-range').first();
+  await expect(range).toHaveAttribute('aria-label', /約95％の区間/);
+  const description = await range.getAttribute('aria-label');
+  await expect(board).toHaveAttribute('data-decision-id', 'practice-east1-south-nine');
+  await board.getByRole('button', { name: '四筒を切る', exact: true }).click();
+  const result = page.getByRole('dialog', { name: '練習結果' });
+  await result.getByText('この対局の一手を試算する', { exact: true }).click();
+  await result.getByRole('button', { name: '追加解析（1,024世界）' }).click();
+  await expect(result.locator('.estimate-range').first()).toHaveAttribute('aria-label', description!);
+});
+
 test('learning mode can reconsider a chi without advancing the game', async ({ page, isMobile }) => {
   await startEast(page, isMobile);
   const pick = (locator: Locator) => activate(locator, isMobile);

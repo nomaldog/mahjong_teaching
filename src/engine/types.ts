@@ -34,6 +34,14 @@ export interface PlayerView {
 }
 
 export type ActionKind = 'discard' | 'riichi' | 'chi' | 'pon' | 'kan' | 'ron' | 'tsumo' | 'pass' | 'abort';
+export type EstimateWindow = 'draw' | 'discard' | 'after-call' | 'kan';
+
+/** Public events only. Other seats' draws have no tile code. */
+export type PublicEvent =
+  | { type: 'draw'; seat: Seat; code?: string; replacement?: boolean }
+  | { type: 'discard'; seat: Seat; code: string; drawn: boolean; riichi: boolean }
+  | { type: 'meld' | 'kan'; seat: Seat; meld: string }
+  | { type: 'dora'; code: string };
 
 export interface Action {
   id: string;
@@ -52,6 +60,7 @@ export interface Decision {
   /** The public discard or tile involved in a call window. */
   offered?: Tile;
   from?: Seat;
+  window?: EstimateWindow;
 }
 
 export interface RoundResult {
@@ -81,6 +90,7 @@ export interface MatchView {
   decision: Decision | null;
   /** Own same-turn / riichi furiten state, never another seat's. */
   ronRestricted?: boolean;
+  publicEvents?: PublicEvent[];
   result: RoundResult | null;
   final: FinalResult | null;
 }

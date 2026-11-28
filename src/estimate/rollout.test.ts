@@ -1,0 +1,175 @@
+import Majiang from '@kobalab/majiang-core';
+import { describe, expect, it } from 'vitest';
+import { createMatch } from '../engine/game';
+import type { Action, Seat } from '../engine/types';
+import { estimatePosition } from './position';
+import type { Candidate, EstimatePosition, PublicEvent, World } from './types';
+import { simulate } from './rollout';
+import { sampleWorld } from './world';
+
+const SEATS = [0, 1, 2, 3] as const;
+const codes = (value: string) => (value.match(/[mpsz]\d+/g) ?? [])
+  .flatMap(group => [...group.slice(1)].map(digit => group[0] + digit));
+
+function tiles() {
+  return codes('m111122223333444405556666777788889999p111122223333444405556666777788889999s111122223333444405556666777788889999z1111222233334444555566667777');
+}
+
+function take(pool: string[], code: string) {
+  const at = pool.indexOf(code);
+  if (at === -1) throw new Error('Fixture consumes too many copies of ' + code);
+  pool.splice(at, 1);
+  return code;
+}
+
+function createFixture(initial: World['hands'], sequence: {
+  code: string; discarded?: boolean; riichi?: boolean;
+}[], human: Seat, actions: Action[], honba = 0, carriedSticks = 0) {
+  const remainingTiles = tiles();
+  initial.flat().forEach(code => take(remainingTiles, code));
+  const events: PublicEvent[] = [];
+  const eventDraws: Record<number, string> = {};
+  const current: World['hands'] = [
+    [...initial[0]], [...initial[1]], [...initial[2]], [...initial[3]],
+  ];
+  sequence.forEach(({ code, discarded, riichi }, index) => {
+    const seat = SEATS[index % 4];
+    if (!discarded) current[seat].push(code);
+    eventDraws[events.length] = take(remainingTiles, code);
+    events.push({ type: 'draw', seat, ...(seat === human ? { code } : {}) });
+    if (discarded) events.push({ type: 'discard', seat, code, drawn: true, riichi: !!riichi });
+  });
+  const window = sequence.at(-1)?.discarded ? 'discard' : 'draw';
+  const player = SEATS[(sequence.length - 1) % 4];
+  const ownDraw = window === 'draw' && player === human;
+  const hand = current[human].map((code, i) => ({
+    id: 'hand-' + i, code, drawn: ownDraw && i === current[human].length - 1,
+  }));
+  const offered = window === 'discard' ? { id: 'offered', code: sequence.at(-1)!.code } : undefined;
+  const dead = remainingTiles.splice(0, 14);
+  const position: EstimatePosition = {
+    human, player, round: 1, roundWind: 0, honba, window, events,
+    sticks: carriedSticks + sequence.filter((item, i) => item.riichi && !(i === sequence.length - 1 && item.discarded)).length,
+    remaining: remainingTiles.length,
+    dora: [{ id: 'dora', code: dead[4] }],
+    players: SEATS.map(seat => {
+      const drops = events.filter(event => event.type === 'discard' && event.seat === seat);
+      const riichi = drops.some(event => event.type === 'discard' && event.riichi);
+      const ownPendingRiichi = window === 'discard' && player === seat && sequence.at(-1)?.riichi;
+      return {
+        seat, wind: seat, concealedCount: current[seat].length,
+        score: 25000 - (seat === 0 ? carriedSticks * 1000 : 0) - (riichi && !ownPendingRiichi ? 1000 : 0),
+        riichi, melds: [], meldCodes: [],
+        river: drops.flatMap((event, index) => event.type === 'discard'
+          ? [{ id: 'river-' + seat + '-' + index, code: event.code, riichi: event.riichi, drawn: event.drawn }] : []),
+      };
+    }),
+    hand, decision: { id: 'fixture', seat: human, actions, offered, from: offered ? player : undefined, window },
+  };
+  return { position, world: { hands: current, dead, live: remainingTiles, initialHands: initial, eventDraws } };
+}
+
+const ordinary: Candidate = { action: { id: 'discard', kind: 'discard', label: '切る', tileId: 'hand-13' } };
+const declare: Candidate = { action: { id: 'riichi', kind: 'riichi', label: '立直', tileId: 'hand-13' } };
+const handWaitingRed: World['hands'] = [
+  codes('m566778p567s567z5'),
+  codes('m111222333444z7'),
+  codes('p111222333444z7'),
+  codes('s111222333444z6'),
+];
+
+describe('candidate rollout through the live mahjong rules', () => {
+  it('settles both rons and does not charge a declaration stick on the winning discard', () => {
+    const { position, world } = createFixture(handWaitingRed, [{ code: 'z7' }], 0, [ordinary.action, declare.action], 1, 2);
+    const plain = simulate(position, world, ordinary);
+    expect(plain).toMatchObject({ won: false, dealtIn: true, immediateRon: [1, 2] });
+    expect(plain!.delta).toBeLessThan(0);
+    expect(simulate(position, world, declare)).toEqual(plain);
+  });
+
+  it('replays a prior declaration discard into furiten and never rons on that genbutsu', () => {
+    const { position, world } = createFixture(handWaitingRed, [
+      { code: 'm9', discarded: true }, { code: 'z7', discarded: true, riichi: true },
+      { code: 'p9', discarded: true }, { code: 's9', discarded: true }, { code: 'z7' },
+    ], 0, [ordinary.action]);
+    expect(simulate(position, world, ordinary)).toMatchObject({ won: false, dealtIn: true, immediateRon: [2] });
+  });
+
+  it('applies the real 3,000-point tenpai transfer on the last discard', () => {
+    const own = codes('m123456p123s123z5');
+    const pool = tiles();
+    own.forEach(code => take(pool, code));
+    // A fixed shuffle different from the estimation RNG.
+    let seed = 97215434;
+    for (let i = pool.length - 1; i; i--) {
+      seed = Math.imul(1664525, seed) + 1013904223 >>> 0;
+      const j = seed % (i + 1);
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const hands: World['hands'] = [pool.splice(0, 13), own, pool.splice(0, 13), pool.splice(0, 13)];
+    for (const seat of [0, 2, 3] as const) {
+      expect(Majiang.Util.xiangting(new Majiang.Shoupai(hands[seat]))).toBeGreaterThan(0);
+    }
+    const { position, world } = createFixture(hands, pool.slice(0, 70).map((code, i) => ({ code, discarded: i < 69 })), 1, [ordinary.action]);
+    expect(position.remaining).toBe(0);
+    expect(simulate(position, world, ordinary)).toEqual({ delta: 3000, won: false, dealtIn: false, immediateRon: [] });
+  });
+
+  it('rejects a mismatching public history and a non-legal candidate', () => {
+    const { position, world } = createFixture(handWaitingRed, [{ code: 'z7' }], 0, [ordinary.action]);
+    expect(simulate(position, world, ordinary)).not.toBeNull();
+    const invalid = { ...position, events: [{ type: 'draw', seat: 0, code: 'z1' }] } as EstimatePosition;
+    expect(simulate(invalid, world, ordinary)).toBeNull();
+    expect(simulate(position, world, declare)).toBeNull();
+  });
+
+  it('resolves an explicit chi discard and rejects a prohibited trade', () => {
+    const hands: World['hands'] = [
+      codes('m567p123s123z1122'),
+      codes('m1234p456789s67z5'),
+      codes('p113366s335599z7'),
+      codes('m5599p224488s789'),
+    ];
+    const pass: Candidate = { action: { id: 'pass', kind: 'pass', label: '見送る' } };
+    const chi: Candidate = { action: { id: 'chi', kind: 'chi', label: 'チー', meld: 'm1-23' }, afterDiscard: 'p9' };
+    const { position, world } = createFixture(hands, [{ code: 'm1', discarded: true }], 1, [pass.action, chi.action]);
+    expect(simulate(position, world, pass)).not.toBeNull();
+    expect(simulate(position, world, chi)).not.toBeNull();
+    expect(simulate(position, world, { ...chi, afterDiscard: 'm4' })).toBeNull();
+  });
+
+  it('reconstructs a live chi through to the after-call discard without using actual hidden draws', () => {
+    const game = createMatch({
+      seed: 19375, human: 0, dealer: 0,
+      levels: ['beginner', 'beginner', 'beginner', 'beginner'],
+    });
+    const waitForDecision = () => {
+      for (let n = 0; n < 1000; n++) {
+        const view = game.view();
+        if (view.decision) return view;
+        if (!game.step()) break;
+      }
+      throw new Error('No human decision was reached');
+    };
+    for (let i = 0; i < 2; i++) {
+      const { decision } = waitForDecision();
+      const drop = decision!.actions.find(action => action.kind === 'discard')!;
+      expect(game.apply({ type: 'action', decisionId: decision!.id, actionId: drop.id })).toBe(true);
+    }
+    const offered = waitForDecision();
+    const chi = offered.decision!.actions.find(action => action.kind === 'chi')!;
+    expect(offered.decision!.window).toBe('discard');
+    expect(chi).toBeDefined();
+    expect(game.apply({ type: 'action', decisionId: offered.decision!.id, actionId: chi.id })).toBe(true);
+    const afterCall = estimatePosition(waitForDecision());
+    expect(afterCall.window).toBe('after-call');
+    expect(afterCall.events?.some(event => event.type === 'draw' &&
+      event.seat !== afterCall.human && event.code !== undefined)).toBe(false);
+    const sample = sampleWorld(afterCall, 99711);
+    expect(sample).not.toBeNull();
+    const chosen = { action: afterCall.decision!.actions.find(action => action.kind === 'discard')! };
+    const outcome = simulate(afterCall, sample!, chosen);
+    expect(outcome).not.toBeNull();
+    expect(simulate(afterCall, sample!, chosen)).toEqual(outcome);
+  });
+});

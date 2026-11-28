@@ -1,0 +1,298 @@
+/* A readout on the felt, not another layer of controls. */
+.live-coach {
+  --live-muted: #b1d2d6;
+  --live-focus: #f4cf83;
+  --live-efficiency: #8edbea;
+  --live-safety: #a4ead0;
+  position: absolute;
+  z-index: 8;
+  top: var(--coach-top, calc(var(--edge-top) + 102px));
+  right: var(--coach-right, var(--edge-right));
+  width: min(360px, max(290px, 30vw), calc(100% - var(--edge-left) - var(--edge-right)));
+  padding: 10px;
+  border: 1px solid #86c9d45e;
+  border-radius: 9px;
+  background: #102a38f5;
+  color: #effafa;
+  box-shadow: 0 5px 22px #0617207a;
+  font-size: 14px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.live-coach *,
+.live-coach__candidate {
+  min-inline-size: 0;
+}
+
+.live-coach__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+}
+
+.live-coach__header h2 {
+  margin: 0;
+  color: #b7eaf0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.live-coach__header > span {
+  color: var(--live-muted);
+  font-size: 12px;
+}
+
+.live-coach__message {
+  margin: 5px 0 8px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.live-coach__rows {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 5px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.live-coach__candidate {
+  --live-row-color: var(--live-muted);
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 6px;
+  border: 1px solid #86c9d43b;
+  border-block-start-color: var(--live-row-color);
+  border-radius: 5px;
+  background: #1b3a48;
+}
+
+.live-coach__candidate[data-live-role="focus"] {
+  --live-row-color: var(--live-focus);
+}
+
+.live-coach__candidate:is([data-live-role="efficiency"], [data-live-role="call"]) {
+  --live-row-color: var(--live-efficiency);
+}
+
+.live-coach__candidate:is([data-live-role="safety"], [data-live-role="pass"]) {
+  --live-row-color: var(--live-safety);
+}
+
+.live-coach__role {
+  color: var(--live-row-color);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.live-coach__choice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.live-coach__choice strong {
+  font-size: 13px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.mahjong-board .live-coach .mj-tile {
+  --tile-w: 16px;
+  border-width: 1px 1px 2px;
+  border-radius: 2px;
+  box-shadow: 0 1px 1px #05131c80;
+}
+
+.live-coach__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 3px;
+  color: #daeeee;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+
+.live-coach__count {
+  white-space: nowrap;
+}
+
+.live-coach__count b {
+  color: var(--live-row-color);
+  font-size: 13px;
+  margin-inline: 1px;
+}
+
+.live-coach__track {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: #0e2935;
+}
+
+.live-coach__track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--live-row-color);
+}
+
+.live-coach__wait {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-block-start: 7px;
+}
+
+.live-coach__wait-label {
+  display: grid;
+  flex: none;
+  color: #e9fafa;
+  font-size: 12px;
+  line-height: 1.15;
+}
+
+.live-coach__wait-label small,
+.live-coach__more {
+  color: var(--live-muted);
+  font-size: 10px;
+}
+
+.live-coach__wait ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.live-coach__wait li {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 2px;
+  gap: 2px;
+  border-radius: 3px;
+  background: #294a56;
+  color: #e6fafb;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-coach__more {
+  flex: none;
+}
+
+.hand-tile[data-coach-badge="efficiency"] { --hand-tag: #83d9ed; }
+.hand-tile[data-coach-badge="safety"] { --hand-tag: #9ce7bb; }
+.hand-tile[data-coach-badge="combined"] { --hand-tag: #e6d591; }
+
+.mahjong-board .hand-tile[data-coach-badge]:not(.is-selected):not(:disabled) .mj-tile {
+  outline: 2px solid var(--hand-tag);
+  outline-offset: -2px;
+}
+
+.live-hand-tag {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(100% - 2px);
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  padding: 2px 3px;
+  border: 1px solid #12323e;
+  border-radius: 4px;
+  background: var(--hand-tag);
+  color: #16323d;
+  transform: translateX(-50%);
+  font-size: clamp(9px, 1.2vw, 12px);
+  font-weight: 850;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.hand-tile.is-selected .live-hand-tag {
+  border-color: #907033;
+  box-shadow: 0 1px 4px #06131f61;
+}
+
+@media (orientation: portrait) {
+  .live-coach {
+    top: auto;
+    right: var(--edge-right);
+    bottom: calc(var(--action-bottom) + 86px);
+    left: var(--edge-left);
+    width: auto;
+    padding: 7px;
+    font-size: 13px;
+  }
+
+  .mahjong-board:has(.table-action-hint) .live-coach {
+    bottom: calc(var(--action-bottom) + 106px);
+  }
+
+  .mahjong-board:has(.action-chip:nth-child(4)) .live-coach {
+    bottom: calc(var(--action-bottom) + 150px);
+  }
+}
+
+@media (orientation: portrait) and (max-width: 351px) {
+  .live-coach {
+    bottom: calc(var(--action-bottom) + 65px);
+  }
+
+  /* A tag outside a lower-row tile would cover the row above it. */
+  .human-hand:has(.hand-tile:nth-child(8)) .live-hand-tag {
+    right: 1px;
+    bottom: 1px;
+    left: auto;
+    transform: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .live-coach {
+    top: calc(var(--coach-top, 54px) + 2px);
+    right: var(--edge-right);
+    width: min(260px, 34vw, calc(50% - var(--centre-w) / 2 - var(--edge-right) - 6px));
+    padding: 7px;
+    font-size: 12px;
+  }
+}
+
+@media (orientation: portrait), (orientation: landscape) and (max-height: 480px) {
+  .live-coach { line-height: 1.25; }
+  .live-coach__header h2 { font-size: 12px; }
+  .live-coach__header > span { font-size: 11px; }
+  .live-coach__message { margin-block: 3px 5px; }
+  .live-coach__rows { gap: 3px; }
+  .live-coach__candidate { padding: 3px 4px; gap: 2px; }
+  .live-coach__role { font-size: 10px; }
+  .live-coach__choice strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .mahjong-board .live-coach .mj-tile { --tile-w: 14px; }
+  .live-coach__metrics { font-size: 10px; }
+  .live-coach__count b { font-size: 12px; }
+  .live-coach__track { height: 2px; }
+  .live-coach__wait { margin-block-start: 4px; }
+}
+
+@media (forced-colors: active) {
+  .live-coach__candidate,
+  .live-hand-tag { border: 1px solid ButtonText; }
+  .live-coach__track > span { background: Highlight; }
+}
