@@ -14,7 +14,9 @@ test('efficiency drills teach one shape decision at a time without changing the 
   }));
   await page.goto('./');
   await pick(page.getByRole('button', { name: '四人東風を始める' }));
-  await expect(tiles.first()).toBeVisible({ timeout: 15_000 });
+  // Depending on the opening dealer, the first durable human decision can
+  // be a call window instead of a discard. Preserve whichever was reached.
+  await expect(board).toHaveAttribute('data-decision-id', /^d\d+$/, { timeout: 15_000 });
   const match = await digest();
   await pick(page.getByRole('button', { name: '対局メニュー' }));
   await pick(page.getByRole('button', { name: '対局を中断', exact: true }));
