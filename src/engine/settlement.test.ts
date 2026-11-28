@@ -61,3 +61,51 @@ it('labels the actual tenpai seats and noten transfer on an exhaustive draw', ()
   expect(data.tenpai).toEqual([1, 3]);
   expect(data.delta).toEqual([-1_500, 1_500, -1_500, 1_500]);
 });
+
+it('publishes residual riichi deposits once after the final exhaustive draw', () => {
+  const engine = createMatch({
+    seed: 2_239_282_022,
+    dealer: 3,
+    human: 2,
+    levels: ['advanced', 'advanced', 'advanced', 'advanced'],
+  });
+  let lastRound: MatchView | null = null;
+  let final: MatchView | null = null;
+
+  for (let i = 0; i < 20_000; i++) {
+    const view = engine.view();
+    if (view.phase === 'match-end') {
+      final = view;
+      break;
+    }
+    if (view.phase === 'round-end') {
+      lastRound = view;
+      expect(engine.apply({ type: 'next' })).toBe(true);
+    } else if (view.decision) {
+      const actions = view.decision.actions;
+      const action = actions.find(candidate => candidate.kind === 'ron' || candidate.kind === 'tsumo')
+        ?? actions.find(candidate => candidate.kind === 'kan')
+        ?? actions.find(candidate => candidate.kind === 'pon')
+        ?? actions.find(candidate => candidate.kind === 'chi')
+        ?? engine.referenceAction()
+        ?? actions[0];
+      expect(engine.apply({ type: 'action', decisionId: view.decision.id, actionId: action.id })).toBe(true);
+    } else {
+      expect(engine.step()).toBe(true);
+    }
+  }
+
+  expect(lastRound?.result?.title).toBe('荒牌平局');
+  expect(lastRound?.sticks).toBe(2);
+  const before = lastRound!.players.map(player => player.score);
+  expect(before.reduce((sum, score) => sum + score, 0) + lastRound!.sticks * 1_000).toBe(100_000);
+
+  expect(final?.phase).toBe('match-end');
+  expect(final?.sticks).toBe(0);
+  const after = final!.players.map(player => player.score);
+  expect(after.reduce((sum, score) => sum + score, 0)).toBe(100_000);
+  const first = final!.final!.order[0];
+  expect(after[first]).toBe(before[first] + lastRound!.sticks * 1_000);
+  expect(after.filter((_, seat) => seat !== first)).toEqual(before.filter((_, seat) => seat !== first));
+  expect(final!.final!.scores).toEqual(after);
+}, 15_000);

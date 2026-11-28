@@ -3,6 +3,7 @@ import { analyzeCoach } from '../coach/analyze';
 import type { CoachAnalysis } from '../coach/types';
 import type { EstimateMessage } from '../estimate/estimate.worker';
 import { selectCandidates } from '../estimate/position';
+import type { PinnedPair } from '../estimate/position';
 import { balanceScore, ESTIMATE_VERSION, PRACTICAL_DIFFERENCE, WIDTH_LIMIT } from '../estimate/statistics';
 import { BUDGET_SAMPLES, type Budget, type CandidateEstimate, type EstimatePosition, type EstimateResult,
   type Interval, type PairedDifference, type ReviewItem } from '../estimate/types';
@@ -25,17 +26,22 @@ const intervalText = ({ low, high }: Interval, isLoss = false) => {
 type Job = { key: string; status: 'running' | 'cancelled' | 'failed' | 'done'; n?: number; target?: number;
   result?: EstimateResult; held?: EstimateResult };
 
-function Difference({ pair, labels }: { pair: PairedDifference; labels: Map<string, string> }) {
+function Difference({ pair, labels, pinned = false }: { pair: PairedDifference; labels: Map<string, string>; pinned?: boolean }) {
   const { interval, mean } = pair;
   const direction = interval.low > PRACTICAL_DIFFERENCE ? 1 : interval.high < -PRACTICAL_DIFFERENCE ? -1 : 0;
   const moreDealIn = direction !== 0 && direction * pair.dealInRateDelta > 0;
   const halfScale = Math.max(500, Math.ceil(Math.max(Math.abs(interval.low), Math.abs(interval.high)) / 500) * 500);
   const percent = (value: number) => 50 + value / halfScale * 50;
   const title = `${labels.get(pair.a)} − ${labels.get(pair.b)}`;
-  return <li className="estimate-pair">
-    <span>{title}</span>
+  return <li className="estimate-pair" data-paired-conclusion={direction === 0 ? 'held' : 'supported'}>
+    <div className="estimate-pair-heading">
+      <span title={title}>{pinned ? '差し引きの差（A − B）' : title}</span>
+      <strong>約{signed(mean)}<small>点</small></strong>
+    </div>
     <>
-      <strong>{signed(mean)}点</strong>
+      <b>{interval.half === 0 ? '試算内で候補差のばらつきが観測されませんでした。'
+        : direction === 0 ? '差し引きの優劣は保留'
+        : `差し引きは${labels.get(direction === 1 ? pair.a : pair.b)}方が高め`}</b>
       {interval.half > 0 && <div className="estimate-range" role="img"
         aria-label={`差が0点を基準とする約95％の区間。下限${signed(interval.low)}点、上限${signed(interval.high)}点`}>
         <span className="estimate-range-zero" aria-hidden="true" />
@@ -44,9 +50,6 @@ function Difference({ pair, labels }: { pair: PairedDifference; labels: Map<stri
         <span className="estimate-range-mean" aria-hidden="true" style={{ left: `${percent(mean)}%` }} />
       </div>}
       {interval.half > 0 && <small>約95%の区間 {intervalText(interval)}</small>}
-      <b>{interval.half === 0 ? '試算内で候補差のばらつきが観測されませんでした。'
-        : direction === 0 ? '差し引きの優劣は保留'
-        : `差し引きは${labels.get(direction === 1 ? pair.a : pair.b)}方が高め`}</b>
       {moreDealIn && <small>ただし、その候補はこの試算での放銃件数も多めです。</small>}
     </>
   </li>;
@@ -74,7 +77,7 @@ function Balance({ candidate, label }: { candidate: CandidateEstimate; label?: s
         {candidate.gainHits === 0 && <small>獲得は未観測</small>}</div>
       <div><dt>支払い期待</dt><dd className="estimate-balance-loss">{exact(-loss)}</dd>
         {candidate.lossHits === 0 && <small>支払いは未観測</small>}</div>
-      <div><dt>差し引き</dt><dd>{exact(net)}</dd></div>
+      <div className="estimate-balance-net"><dt>差し引き</dt><dd>{exact(net)}</dd></div>
     </dl>
     {candidate.interval.half > 0 && <small className="estimate-balance-net-range">差し引きの推定幅 {intervalText(candidate.interval)}</small>}
     {candidate.riichiPaidMean > 0 && <small className="estimate-note">支払いのうち立直供託 {exact(-Math.round(candidate.riichiPaidMean))}</small>}
@@ -88,19 +91,24 @@ function Balance({ candidate, label }: { candidate: CandidateEstimate; label?: s
   </li>;
 }
 
-export default function EstimatePanel({ position, analysis, selectedId, reviewing = false }: {
+export default function EstimatePanel({ position, analysis, selectedId, reviewing = false, forcedActionIds }: {
   position: EstimatePosition;
   analysis: CoachAnalysis;
   selectedId?: string;
   reviewing?: boolean;
+  forcedActionIds?: PinnedPair;
 }) {
-  const candidates = useMemo(() => selectCandidates(position, analysis, selectedId), [position, analysis, selectedId]);
+  const [pinnedA, pinnedB] = forcedActionIds ?? [];
+  const candidates = useMemo(() => selectCandidates(position, analysis, selectedId,
+    pinnedA != null && pinnedB != null ? [pinnedA, pinnedB] : undefined), [position, analysis, selectedId, pinnedA, pinnedB]);
   const key = useMemo(() => JSON.stringify([ESTIMATE_VERSION, position, candidates]), [position, candidates]);
-  const labels = new Map(candidates.map(candidate => {
-    const tile = position.hand.find(piece => piece.id === candidate.action.tileId);
-    return [candidate.action.id, candidate.afterDiscard
+  const labels = new Map(candidates.map((candidate, index) => {
+    const tileIndex = position.hand.findIndex(piece => piece.id === candidate.action.tileId);
+    const tile = position.hand[tileIndex];
+    const label = candidate.afterDiscard
       ? `${candidate.action.label}して${tileName(candidate.afterDiscard)}を切る`
-      : `${candidate.action.label}${tile?.drawn ? '（ツモ切り）' : ''}`];
+      : `${candidate.action.label}${tile?.drawn ? '（ツモ切り）' : forcedActionIds && tile ? `（手牌${tileIndex + 1}枚目）` : ''}`;
+    return [candidate.action.id, forcedActionIds ? `${index === 0 ? 'A' : 'B'}・${label}` : label];
   }));
   const [job, setJob] = useState<Job | null>(null);
   const current = job?.key === key ? job : null;
@@ -113,7 +121,12 @@ export default function EstimatePanel({ position, analysis, selectedId, reviewin
     worker.current = null;
   }
 
-  useEffect(() => () => stop(), [key]);
+  useEffect(() => {
+    // Switching away from a pinned pair cancels its job. Returning to it
+    // cannot resurrect a cancelled "running" view without a worker.
+    setJob(previous => previous?.key === key ? previous : null);
+    return () => stop();
+  }, [key]);
 
   function start(budget: Budget) {
     stop();
@@ -157,7 +170,11 @@ export default function EstimatePanel({ position, analysis, selectedId, reviewin
   if (candidates.length < 2) return null;
   const result = current?.result;
   const held = current?.held;
-  return <section className="estimate-panel" aria-label="推定局収支">
+  const pairedList = result && <ul className="estimate-pairs" aria-label="同じ局面条件での候補差">{result.differences.map(pair =>
+    <Difference key={`${pair.a}:${pair.b}`} pair={pair} labels={labels} pinned={!!forcedActionIds} />)}</ul>;
+  const prominentPair = result?.differences.length === 1;
+  return <section className="estimate-panel" aria-label={forcedActionIds ? '二候補の推定局収支' : '推定局収支'}
+    data-estimate-pin-a={pinnedA} data-estimate-pin-b={pinnedB}>
     <div className="estimate-heading"><h3>収支スコア <small>0〜100</small></h3><span>1局の差し引き</span></div>
     {!result && current?.status !== 'running' && <p className="estimate-note">{[...labels.values()].join(' ／ ')}<br />収支スコア未試算</p>}
     {current?.status === 'running' && <div className="estimate-actions estimate-actions--running">
@@ -171,6 +188,7 @@ export default function EstimatePanel({ position, analysis, selectedId, reviewin
     </p>}
     {result && <div className="estimate-result">
       <p role="status">共通の仮想局 · {points.format(result.n)}局</p>
+      {prominentPair && pairedList}
       <ul className="estimate-balances" aria-label="候補ごとの収支期待値">
         {result.candidates.map(candidate => <Balance key={candidate.id} candidate={candidate} label={labels.get(candidate.id)} />)}
       </ul>
@@ -185,8 +203,7 @@ export default function EstimatePanel({ position, analysis, selectedId, reviewin
     </div>}
     {result && <div className="estimate-result">
       <p className="estimate-note">収支±0点を50とした換算です。和了率・終局勝率ではありません。各候補の推定幅は約95%です。</p>
-      <ul className="estimate-pairs" aria-label="同じ局面条件での候補差">{result.differences.map(pair =>
-        <Difference key={`${pair.a}:${pair.b}`} pair={pair} labels={labels} />)}</ul>
+      {!prominentPair && pairedList}
       <details className="coach-detail">
         <summary>モデル内での和了・放銃の件数</summary>
         <ul className="estimate-samples">

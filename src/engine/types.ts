@@ -85,6 +85,8 @@ export interface WinSettlement {
 export interface RoundSettlement {
   roundWind: Seat;
   round: number;
+  /** Honba at the start of the round just settled, not the next round's counter. */
+  honba: number;
   seatsByWind: [Seat, Seat, Seat, Seat];
   /** Scores immediately before payout, after any riichi deposits. */
   before: Scores;
@@ -129,8 +131,10 @@ export interface MatchView {
   final: FinalResult | null;
 }
 
+export type Assistance = 'live' | 'hint' | 'none';
+
 export type MatchEvent =
-  | { type: 'action'; decisionId: string; actionId: string }
+  | { type: 'action'; decisionId: string; actionId: string; assistance?: Assistance }
   | { type: 'next' }
   | { type: 'levels'; levels: Levels };
 

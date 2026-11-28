@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
+import { advanceAutomatic, visibleMove } from './automatic';
+import { createRehearsalView } from './coach/rehearsal';
+import { lastRehearsal, saveRehearsal } from './coach/rehearsal-log';
 import { createMatch } from './engine/game';
 import type { RecordedMatchEngine, RoundWallRecord } from './engine/game';
 import type { Levels, MatchConfig, MatchEvent, MatchView, Seat } from './engine/types';
 import { recordReview } from './estimate/position';
 import type { ReviewItem } from './estimate/types';
 import { actionKind, nextUndoIndex, remember, replayMatch } from './replay';
-import { appendEvent, claimMatch, hasActiveMatch, openMatches, ownsMatch, readActiveMatch, SaveConflict, startMatch, truncateEvents } from './storage/matches';
+import { appendEvents, claimMatch, hasActiveMatch, openMatches, ownsMatch, readActiveMatch, SaveConflict, startMatch, truncateEvents } from './storage/matches';
 import type { SavedEvent, SavedMatch } from './storage/matches';
 import GameScreen from './ui/GameScreen';
+import PracticeMatch from './PracticeMatch';
 
 const INITIAL_LEVELS: Levels = ['beginner', 'beginner', 'beginner', 'beginner'];
 const SAVE_ERROR = 'この対局を保存できません。このまま打てますが、変更は再読み込み後に引き継がれません。';
@@ -44,6 +48,7 @@ export default function App() {
   const leaving = useRef(false);
   const blocked = useRef(false);
   const pause = useRef(0);
+  const returnToReview = useRef<MatchView | null>(null);
   const [view, setView] = useState<MatchView | null>(null);
   const [levels, setLevels] = useState<Levels>(INITIAL_LEVELS);
   const [hasResume, setHasResume] = useState(false);
@@ -51,6 +56,7 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [visible, setVisible] = useState(!document.hidden);
   const [paused, setPaused] = useState(false);
+  const [rehearsal, setRehearsal] = useState<{ initial: MatchView; reference: ReviewItem } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,16 +107,12 @@ export default function App() {
     channel.close();
   }
 
-  function refresh(previous?: MatchView) {
+  function refresh(previous?: MatchView, known?: MatchView) {
     const engine = session.current?.engine;
     if (!engine) return;
-    const next = engine.view();
+    const next = known ?? engine.view();
     // Allow visible CPU moves to be followed without pacing invisible book-keeping steps.
-    const changed = previous && (
-      previous.players.some((player, index) => player.river.length !== next.players[index]?.river.length ||
-        player.melds.length !== next.players[index]?.melds.length) ||
-      previous.dora.length !== next.dora.length
-    );
+    const changed = previous && visibleMove(previous, next);
     pause.current = changed ? CPU_PAUSE : 0;
     setView(next);
   }
@@ -122,10 +124,9 @@ export default function App() {
     const timer = setTimeout(() => {
       if (session.current !== scheduled || blocked.current || locked.current || document.hidden) return;
       run(async () => {
-        if (!scheduled.engine.step()) throw new Error('No CPU action or transition');
-        const step = scheduled.engine.lastStep();
-        if (!step) throw new Error('Unrecorded CPU action or transition');
-        if (await save(scheduled, { type: 'engine-step', step })) refresh(view);
+        const advanced = advanceAutomatic(scheduled.engine, view, scheduled.wallCount);
+        scheduled.wallCount = advanced.wallCount;
+        if (await saveEvents(scheduled, advanced.events)) refresh(view, advanced.view);
       });
     }, pause.current);
     return () => clearTimeout(timer);
@@ -194,12 +195,11 @@ export default function App() {
     });
   }
 
-  async function save(current: Session, operation: SavedEvent['operation']) {
-    const walls = current.engine.wallsSince(current.wallCount);
-    current.wallCount += walls.length;
+  async function saveEvents(current: Session, events: SavedEvent[]) {
+    if (!events.length) return !blocked.current;
     if (current.saved && database.current) {
       try {
-        current.saved = await appendEvent(database.current, current.saved, { operation, walls });
+        current.saved = await appendEvents(database.current, current.saved, events);
       } catch (error) {
         if (error instanceof SaveConflict) {
           blocked.current = true;
@@ -210,8 +210,14 @@ export default function App() {
         setNotice(SAVE_ERROR);
       }
     }
-    if (!blocked.current) current.events.push({ operation, walls });
+    if (!blocked.current) current.events.push(...events);
     return !blocked.current;
+  }
+
+  function save(current: Session, operation: SavedEvent['operation']) {
+    const walls = current.engine.wallsSince(current.wallCount);
+    current.wallCount += walls.length;
+    return saveEvents(current, [{ operation, walls }]);
   }
 
   function dispatch(event: MatchEvent) {
@@ -220,7 +226,7 @@ export default function App() {
       const current = session.current;
       if (!current) return;
       const before = current.engine.view();
-      const review = event.type === 'action' ? recordReview(before, event.actionId) : null;
+      const review = event.type === 'action' ? recordReview(before, event.actionId, event.assistance) : null;
       const undo = nextUndoIndex(current.undoIndex, current.events.length, event, actionKind(before, event));
       if (!current.engine.apply(event)) throw new Error('Rejected validated action');
       if (await save(current, event)) {
@@ -273,6 +279,19 @@ export default function App() {
     setPaused(false);
   }
 
+  function retry(item: ReviewItem) {
+    if (!view || view.phase === 'playing' || locked.current) return;
+    const initial = createRehearsalView(item);
+    if (initial) setRehearsal({ initial, reference: item });
+  }
+
+  const matchId = session.current?.saved?.id;
+  if (rehearsal) return <PracticeMatch rehearsal={{ ...rehearsal, onExit: () => {
+    returnToReview.current = view;
+    setRehearsal(null);
+  },
+    onAttempt: matchId ? attempt => saveRehearsal(matchId, rehearsal.reference, attempt) : undefined }} />;
+
   return <GameScreen
     view={view}
     levels={levels}
@@ -280,14 +299,18 @@ export default function App() {
     busy={busy}
     notice={notice}
     review={session.current?.review}
+    assistanceScope={matchId}
     canUndo={session.current?.undoIndex != null && !blocked.current}
     onUndo={undo}
     onStart={start}
     onResume={resume}
-    onAction={(decisionId, actionId) => dispatch({ type: 'action', decisionId, actionId })}
+    onAction={(decisionId, actionId, assistance) => dispatch({ type: 'action', decisionId, actionId, assistance })}
     onNext={() => dispatch({ type: 'next' })}
     onHome={home}
     onPause={setPaused}
+    onReviewRetry={retry}
+    focusReview={!!view && returnToReview.current === view}
+    findLastRehearsal={matchId ? item => lastRehearsal(matchId, item) : undefined}
     onLevels={next => session.current ? dispatch({ type: 'levels', levels: next }) : setLevels(next)}
   />;
 }

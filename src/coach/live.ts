@@ -44,8 +44,12 @@ export function liveCue(observation: CoachObservation, analysis: CoachAnalysis, 
           ? called.yaku.length ? `${called.action.label}後の役候補：${called.yaku.slice(0, 2).join('・')}。`
             : `${called.action.label}後の役は未確定です。`
           : '見送りなら手牌はそのままです。';
+    const waitChoice = [selectedCall, called, pass].find(candidate => candidate?.shape);
     return {
-      context: 'call', message, rows, waits: (selectedCall?.shape ?? called?.shape ?? pass?.shape)?.waits ?? [],
+      context: 'call', message, rows, waits: waitChoice?.shape?.waits ?? [],
+      waitSource: waitChoice?.shape ? {
+        label: waitChoice.action.kind === 'pass' ? '見送り' : `${waitChoice.action.label}後`, shanten: waitChoice.shape.shanten,
+      } : undefined,
       mark: null, badges: {}, tiles,
     };
   }
@@ -98,10 +102,11 @@ export function liveCue(observation: CoachObservation, analysis: CoachAnalysis, 
     message = 'この手番で切れる牌はこの種類だけです。';
   } else {
     message = focus.shape.shanten === 0 ? 'テンパイを保つ候補は待ちを比べます。'
-      : '左を小さく。同じなら右を多く。';
+      : '上限枚数は、次に手が進む牌の数です。';
   }
   return {
     context: riichiMode ? 'riichi' : 'discard', message, rows, waits: focus.shape.waits,
+    waitSource: { label: focus.action.label, shanten: focus.shape.shanten },
     mark: evidence ? { seat: evidence.seat, riverIds: evidence.riverIds } : null, badges, tiles,
   };
 }

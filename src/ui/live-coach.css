@@ -185,6 +185,11 @@
   line-height: 1.15;
 }
 
+.live-coach__wait-label > span {
+  color: var(--live-muted);
+  font-size: .83em;
+}
+
 .live-coach__more {
   color: var(--live-muted);
   font-size: .84em;

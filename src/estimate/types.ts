@@ -1,5 +1,5 @@
 import type { CoachObservation } from '../coach/types';
-import type { Action, EstimateWindow, PublicEvent, Seat } from '../engine/types';
+import type { Action, Assistance, EstimateWindow, PublicEvent, Seat } from '../engine/types';
 
 export type { EstimateWindow, PublicEvent } from '../engine/types';
 
@@ -44,6 +44,8 @@ export interface ReviewItem {
   position: EstimatePosition;
   actionId: string;
   label: string;
+  /** Omitted for older logs where opening the assistant was not recorded. */
+  assistance?: Assistance;
 }
 
 export const BUDGET_SAMPLES = { quick: 128, deep: 1024, precise: 4096 } as const;

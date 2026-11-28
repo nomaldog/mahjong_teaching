@@ -14,11 +14,26 @@ test('the live cue separates four-pin safety, five-pin speed, and the actual sel
   expect(cue.rows.find(row => row.kind === 'focus')).toMatchObject({ code: 'p4', shanten: 0, total: 4 });
   expect(cue.rows.find(row => row.kind === 'efficiency')).toMatchObject({ code: 'p5', shanten: 0, total: 8 });
   expect(cue.mark?.riverIds).toEqual(['practice-river-2-5']);
+  expect(cue.waitSource).toEqual({ label: four.action.label, shanten: 0 });
+  expect(cue.waits).toEqual(four.shape.waits);
   const pointed = liveCue(view, analysis, { ...selection, previewId: five.action.id })!;
   expect(pointed.rows.find(row => row.kind === 'focus')).toMatchObject({ code: 'p5', total: 8 });
   expect(pointed.mark).toBeNull();
+  expect(pointed.waitSource).toEqual({ label: five.action.label, shanten: 0 });
   expect(view.decision!.actions).toContain(four.action);
   expect(selection.selectedId).toBe(four.action.id);
+});
+
+test('the wait explanation follows the shown call rather than borrowing the pass row label', () => {
+  const view = createPracticeView();
+  view.decision!.offered = { id: 'offer', code: 'p4' };
+  const pass = { action: { id: 'pass', kind: 'pass' as const, label: '見送る' },
+    shape: { form: 'normal' as const, shanten: 1, waits: [{ code: 's1', remaining: 3 }], total: 3 }, yaku: [], notes: [] };
+  const chi = { action: { id: 'chi', kind: 'chi' as const, label: 'チー' },
+    shape: { form: 'normal' as const, shanten: 0, waits: [{ code: 'p1', remaining: 2 }], total: 2 }, yaku: [], notes: [] };
+  const analysis = { discards: [], calls: [pass, chi], visibility: {} };
+  expect(liveCue(view, analysis)).toMatchObject({ waitSource: { label: 'チー後', shanten: 0 }, waits: chi.shape.waits });
+  expect(liveCue(view, analysis, { selectedId: 'pass' })).toMatchObject({ waitSource: { label: '見送り', shanten: 1 }, waits: pass.shape.waits });
 });
 
 test('an unselected or already fastest discard still compares a distinct legal option', () => {

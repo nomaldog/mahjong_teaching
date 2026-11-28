@@ -8,6 +8,7 @@
 .estimate-balance dl > div { min-width: 0; padding-top: .19em; border-top: 1px solid #a3ccd24a; }
 .estimate-balance dt { color: #c4e0e7; font-size: .77em; }
 .estimate-balance dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.estimate-balance-net dd { font-size: 1.13em; color: #ffebbc; }
 .estimate-balance-gain { color: #a5f4c7; }
 .estimate-balance-loss { color: #ffc1bf; }
 .estimate-balance-net-range, .estimate-balance-detail { color: #c4e0e7; }
@@ -58,6 +59,10 @@
 .estimate-pairs, .estimate-samples { margin: .4em 0; padding: 0; list-style: none; display: grid; gap: .4em; }
 .estimate-pair, .estimate-samples li { display: grid; gap: .15em; padding: .4em; border-radius: .25em; background: #13323f; }
 .estimate-pair strong, .estimate-hold { color: #f5d482; }
+.estimate-pair-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .08em .4em; }
+.estimate-pair-heading > span { font-size: .89em; font-weight: 700; }
+.estimate-pair-heading strong { font-size: 1.28em; line-height: 1.12; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.estimate-pair-heading strong small { margin-inline-start: .1em; font-size: .66em; }
 .estimate-pair b, .estimate-panel small { font-size: .9em; }
 .estimate-range { position: relative; height: .85em; margin-inline: .25em; }
 .estimate-range-zero, .estimate-range-mean, .estimate-range-band { position: absolute; }

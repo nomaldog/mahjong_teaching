@@ -1,7 +1,10 @@
 .mahjong-board {
   --coach-top: calc(var(--edge-top) + 103px);
   --coach-right: var(--edge-right);
+  --coach-detail-top: var(--coach-top);
+  --coach-detail-right: var(--coach-right);
   --coach-span: min(30rem, calc(100% - var(--edge-left) - var(--edge-right)));
+  --coach-detail-span: var(--coach-span);
   --coach-action-clearance: calc(var(--action-bottom) + 9.7rem);
   --coach-trigger-top: calc(var(--edge-top) + 63px);
   --coach-trigger-right: var(--edge-right);
@@ -41,10 +44,10 @@
   --coach-muted: #bfdee0;
   position: absolute;
   z-index: 10;
-  top: var(--coach-top);
-  right: var(--coach-right);
-  width: var(--coach-span);
-  max-height: min(36em, calc(100% - var(--coach-top) - var(--coach-action-clearance)));
+  top: var(--coach-detail-top);
+  right: var(--coach-detail-right);
+  width: var(--coach-detail-span);
+  max-height: min(36em, calc(100% - var(--coach-detail-top) - var(--coach-action-clearance)));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -492,10 +495,13 @@
 /* The broad landscape board, advice and type share one reference unit. */
 @media (orientation: landscape) and (min-height: 500px) and (pointer: fine) {
   .mahjong-board {
-    --coach-top: calc(var(--top-inset) + var(--table-u) * 96);
+    --coach-top: calc(var(--top-inset) + var(--table-u) * 86);
     --coach-right: calc(var(--right-inset) + var(--table-u) * 370);
+    --coach-detail-top: calc(var(--top-inset) + var(--table-u) * 164);
+    --coach-detail-right: calc(var(--right-inset) + var(--table-u) * 12);
     --coach-span: calc(var(--table-u) * 430);
-    --coach-action-clearance: calc(var(--action-bottom) + var(--table-u) * 120);
+    --coach-detail-span: calc(var(--table-u) * 500);
+    --coach-action-clearance: calc(var(--action-bottom) + var(--table-u) * 45);
     --coach-trigger-top: calc(var(--top-inset) + var(--table-u) * 29);
     --coach-trigger-right: calc(var(--right-inset) + var(--table-u) * 265);
     --coach-trigger-w: calc(var(--table-u) * 218);
@@ -504,6 +510,29 @@
     --coach-target: calc(var(--table-u) * 60);
     --coach-line: calc(var(--table-u) * 1.6);
   }
+
+  .mahjong-board:has(.table-actions) {
+    --coach-action-clearance: calc(var(--action-bottom) + var(--table-u) * 120);
+  }
+}
+
+@media (orientation: portrait) {
+  .mahjong-board {
+    --coach-detail-top: calc(var(--coach-trigger-top) + var(--coach-target) + .2rem);
+    --coach-action-clearance: calc(var(--action-bottom) + .65rem);
+  }
+
+  .mahjong-board:has(.table-actions) {
+    --coach-action-clearance: calc(var(--action-bottom) + 4.5rem);
+  }
+
+  .mahjong-board:has(.table-action-hint) {
+    --coach-action-clearance: calc(var(--action-bottom) + 6.5rem);
+  }
+
+  .mahjong-board:has(.action-chip:nth-child(4)) {
+    --coach-action-clearance: calc(var(--action-bottom) + 8rem);
+  }
 }
 
 @media (orientation: landscape) and (max-height: 499px),
@@ -511,9 +540,18 @@
   .mahjong-board {
     --coach-top: calc(var(--top-inset, 0px) + 55px);
     --coach-span: min(24rem, 47vw);
-    --coach-action-clearance: calc(var(--action-bottom) + 4rem);
+    --coach-detail-top: calc(var(--coach-trigger-top) + var(--coach-target) + .2rem);
+    --coach-action-clearance: calc(var(--action-bottom) + .25rem);
     --coach-trigger-top: calc(var(--top-inset, 0px) + var(--table-u, 1px) * 93);
     --coach-trigger-right: calc(var(--right-inset, 0px) + var(--table-u, 1px) * 172 + 52px);
+  }
+
+  .mahjong-board:has(.table-actions) {
+    --coach-action-clearance: calc(var(--action-bottom) + 3.5rem);
+  }
+
+  .mahjong-board:has(.action-chip:nth-child(4)) {
+    --coach-action-clearance: calc(var(--action-bottom) + 5.5rem);
   }
 }
 

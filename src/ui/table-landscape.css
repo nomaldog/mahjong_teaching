@@ -303,6 +303,18 @@
     left: calc(var(--table-u) * 10);
   }
 
+  .table-dora > .table-dora__caption {
+    right: calc(var(--table-u) * 10);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: calc(var(--table-u) * 5);
+  }
+
+  .table-dora__caption > span { flex: none; }
+  .table-dora__derived--landscape { display: block; max-inline-size: none; text-align: end; }
+  .table-dora__derived--portrait { display: none; }
+
   .table-dora > div {
     gap: calc(var(--table-u) * 2);
     max-width: none;
@@ -456,6 +468,27 @@
     max-width: calc(var(--table-u) * 820);
     padding: calc(var(--table-u) * 10) calc(var(--table-u) * 15);
     font-size: calc(var(--table-u) * 20);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 499px),
+  (orientation: landscape) and (pointer: coarse) {
+  .table-dora__caption > span {
+    font-size: max(.625rem, calc(var(--table-u) * 21));
+  }
+
+  .table-dora__derived--landscape {
+    display: none;
+  }
+
+  .table-dora__derived--portrait {
+    position: absolute;
+    top: calc(100% + .2rem);
+    left: 0;
+    display: block;
+    width: max-content;
+    max-inline-size: max(5rem, calc(var(--table-u) * 240));
+    font-size: max(.625rem, calc(var(--table-u) * 17.22));
   }
 }
 @media (orientation: landscape) and (pointer: coarse) {

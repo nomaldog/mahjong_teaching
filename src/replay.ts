@@ -39,7 +39,7 @@ export async function replayMatch(config: MatchConfig, initialWalls: RoundWallRe
   for (let i = 0; i < events.length; i++) {
     const { operation, walls } = events[i];
     const before = operation.type === 'action' ? engine.view() : undefined;
-    if (operation.type === 'action' && before) remember(review, recordReview(before, operation.actionId));
+    if (operation.type === 'action' && before) remember(review, recordReview(before, operation.actionId, operation.assistance));
     if (i >= undoFloor) undoIndex = nextUndoIndex(undoIndex, i, operation, before ? actionKind(before, operation) : undefined);
     const ok = operation.type === 'engine-step' ? engine.step(operation.step) : engine.apply(operation);
     if (!ok) throw new UnreadableMatch('Invalid replay action');

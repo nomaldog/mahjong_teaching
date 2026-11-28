@@ -133,7 +133,8 @@ test('the result explains a concrete shape and defense tradeoff before advanced 
   await expect(recap).toBeVisible();
   await expect(recap.getByRole('listitem').filter({ hasText: '四筒を切る' })).toContainText('待ち最大4枚');
   await expect(recap.getByRole('listitem').filter({ hasText: '五筒を切る' })).toContainText('待ち最大8枚');
-  await expect(recap).toContainText('北家への現物とは確認できません');
+  await expect(recap).toContainText('五筒は北家の現物と確認できません');
+  await expect(recap).toHaveAttribute('data-review-verdict', 'tradeoff');
   await expect(recap).toContainText('次に試すこと');
   await expect(recap).not.toContainText('ミス');
 });
@@ -232,6 +233,15 @@ test('a real ron animates to exact settlement totals and separates yaku, hand po
     observer.observe(document.body, { childList: true, subtree: true });
   });
   await action('ロン').click();
+  const netScore = page.getByRole('dialog').locator('[data-result-change]');
+  await expect(netScore).toBeInViewport();
+  await expect(netScore).toHaveAttribute('data-result-change', '12000');
+  await expect(netScore.locator('.own-result-score__net')).toContainText('+12,000点');
+  await expect(netScore).toContainText('局前25,000点');
+  await expect(netScore).toContainText('37,000点');
+  // A dealer win increases the next round's honba, but the summary and any
+  // review should still describe the just-settled hand.
+  await expect(page.getByRole('heading', { name: '打牌のふり返り' })).toBeVisible();
   const settlement = page.getByTestId('round-settlement');
   const winner = settlement.getByRole('region', { name: 'あなたのロン' });
   const yaku = winner.getByRole('list', { name: '成立した役' });

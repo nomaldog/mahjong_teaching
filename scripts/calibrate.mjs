@@ -3,7 +3,11 @@ import { createServer } from 'vite';
 // Independent live matches, not worlds drawn by the analysis sampler.
 const size = Number(process.argv[2] ?? 8);
 if (!Number.isInteger(size) || size < 2 || size > 32) throw new Error('Choose 2–32 held-out matches.');
-const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+const vite = await createServer({
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+  appType: 'custom',
+});
 try {
   const { createMatch } = await vite.ssrLoadModule('/src/engine/game.ts');
   const { estimatePosition, selectCandidates } = await vite.ssrLoadModule('/src/estimate/position.ts');

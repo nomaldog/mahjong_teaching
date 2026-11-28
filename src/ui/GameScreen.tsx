@@ -1,11 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { analyzeCoach, coachObservation } from '../coach/analyze';
+import { doraForIndicator } from '../coach/decision-context';
+import { chooseExposure, exposureKey, loadExposure, storeExposure, type SeenAssistance } from '../coach/exposure';
+import { reviewItemsForRound } from '../coach/lesson';
 import { liveCue } from '../coach/live';
+import type { RehearsalAttempt } from '../coach/rehearsal-log';
 import type { LiveTileBadge, LiveTileMetricsById } from '../coach/live-types';
 import { tenpaiDistance } from '../coach/shapes';
 import type { CoachMark } from '../coach/types';
-import type { Action, ActionKind, Difficulty, Levels, MatchView, PlayerView, Seat, Tile } from '../engine/types';
+import type { Action, ActionKind, Assistance, Difficulty, Levels, MatchView, PlayerView, Seat, Tile } from '../engine/types';
 import { estimatePosition } from '../estimate/position';
 import type { ReviewItem } from '../estimate/types';
 import CoachPanel from './CoachPanel';
@@ -30,7 +34,7 @@ export interface GameScreenProps {
   notice: string | null;
   onStart: () => void;
   onResume: () => void;
-  onAction: (decisionId: string, actionId: string) => void;
+  onAction: (decisionId: string, actionId: string, assistance?: Assistance) => void;
   canUndo: boolean;
   onUndo: () => void;
   onNext: () => void;
@@ -38,7 +42,14 @@ export interface GameScreenProps {
   onLevels: (levels: Levels) => void;
   onPause: (paused: boolean) => void;
   practice?: boolean;
+  rehearsal?: boolean;
+  reference?: ReviewItem;
+  onPracticeExit?: () => void;
+  onReviewRetry?: (item: ReviewItem) => void;
+  focusReview?: boolean;
+  findLastRehearsal?: (item: ReviewItem) => RehearsalAttempt | undefined;
   review?: ReviewItem[];
+  assistanceScope?: string;
 }
 
 const WINDS = ['東', '南', '西', '北'] as const;
@@ -51,10 +62,29 @@ const relative = (seat: Seat, human: Seat) => ((seat - human + 4) % 4) as Seat;
 const roundLabel = (view: MatchView) => `${WINDS[view.roundWind]}${view.round}局`;
 const delta = (value: number) => `${value > 0 ? '+' : ''}${points.format(value)}`;
 const READINGS_KEY = 'mahjong:tile-readings';
+const HELP_TIMING_KEY = 'mahjong:help-timing';
 const initialReadings = () => {
   try { return localStorage.getItem(READINGS_KEY) === 'on'; } catch { return false; }
 };
 type HelpTiming = 'live' | 'manual' | 'off';
+function initialHelpTiming(): HelpTiming {
+  try {
+    const stored = localStorage.getItem(HELP_TIMING_KEY);
+    if (stored === 'manual' || stored === 'off') return stored;
+  } catch { /* Optional preference. */ }
+  return 'live';
+}
+
+function HelpTimingSetting({ value, onChange }: { value: HelpTiming; onChange: (value: HelpTiming) => void }) {
+  return <label className="coach-mode-setting">
+    <span>卓上の助言</span>
+    <select value={value} onChange={event => onChange(event.currentTarget.value as HelpTiming)}>
+      <option value="live">リアルタイム</option>
+      <option value="manual">必要なときに開く</option>
+      <option value="off">対局中は表示しない</option>
+    </select>
+  </label>;
+}
 type PanelMode = 'question' | 'compare' | 'closed';
 
 function Gear() {
@@ -65,11 +95,12 @@ function Gear() {
   </svg>;
 }
 
-function TableDialog({ kind, title, eyebrow, children, onDismiss, ready = true }: {
+function TableDialog({ kind, title, eyebrow, children, footer, onDismiss, ready = true }: {
   kind: 'start' | 'menu' | 'result' | 'guide';
   title: string;
   eyebrow?: string;
   children: ReactNode;
+  footer?: ReactNode;
   onDismiss?: () => void;
   ready?: boolean;
 }) {
@@ -81,7 +112,8 @@ function TableDialog({ kind, title, eyebrow, children, onDismiss, ready = true }
     if (!dialog) return;
     const previous = document.activeElement;
     dialog.showModal();
-    dialog.scrollTop = 0;
+    const scroller = dialog.querySelector<HTMLElement>('.dialog-scroll') ?? dialog;
+    scroller.scrollTop = 0;
     return () => {
       if (dialog.open) dialog.close();
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
@@ -96,8 +128,7 @@ function TableDialog({ kind, title, eyebrow, children, onDismiss, ready = true }
       initialFocus.current = true;
     }
   }, [ready]);
-  return <dialog ref={ref} className={`table-dialog table-dialog--${kind}`} aria-labelledby={heading}
-    onCancel={event => { event.preventDefault(); onDismiss?.(); }}>
+  const content = <>
     <div className="dialog-header">
       {eyebrow && <p>{eyebrow}</p>}
       <h1 id={heading}>{title}</h1>
@@ -107,6 +138,11 @@ function TableDialog({ kind, title, eyebrow, children, onDismiss, ready = true }
       </button>}
     </div>
     {children}
+  </>;
+  return <dialog ref={ref} className={`table-dialog table-dialog--${kind}${footer ? ' table-dialog--fixed-footer' : ''}`} aria-labelledby={heading}
+    onCancel={event => { event.preventDefault(); onDismiss?.(); }}>
+    {footer ? <div className="dialog-scroll">{content}</div> : content}
+    {footer && <footer className="dialog-fixed-footer">{footer}</footer>}
   </dialog>;
 }
 
@@ -202,14 +238,24 @@ function SeatTiles({ player, position, offered, coached }: {
 }
 
 function DoraDisplay({ view }: { view: MatchView }) {
+  const counts = new Map<string, number>();
+  for (const indicator of view.dora) {
+    const target = doraForIndicator(indicator.code);
+    if (!indicator.concealed && target) counts.set(target, (counts.get(target) ?? 0) + 1);
+  }
+  const actual = [...counts].map(([code, copies]) => `${tileName(code)}${copies > 1 ? `×${copies}` : ''}`).join('・');
+  const doraText = actual && <><span>ドラ</span> <b>{actual}</b></>;
   return <div className="table-dora">
-    <span>ドラ表示</span>
+    <span className="table-dora__caption"><span>表示牌</span>
+      {actual && <small className="table-dora__derived table-dora__derived--landscape">{doraText}</small>}
+    </span>
     <div className="dora-tiles" aria-label="ドラ表示牌">
       {Array.from({ length: 5 }, (_, index) => {
         const tile = view.dora[index];
         return tile ? <TileFace key={index} tile={tile} /> : <TileFace key={index} concealed decorative className="dora-slot--empty" />;
       })}
     </div>
+    {actual && <small className="table-dora__derived table-dora__derived--portrait">{doraText}</small>}
     <div className="dora-counters">
       <span><i aria-hidden="true" /> <b>{view.honba}</b>本場</span>
       <span><i aria-hidden="true" /> 供託<b>{view.sticks}</b></span>
@@ -335,15 +381,54 @@ function ContextActions({ view, riichi, selected, busy, callHint, hintInLive, on
   </div>;
 }
 
-function ResultDialog({ view, busy, notice, onNext, onHome, review, canUndo, onUndo }: Pick<GameScreenProps,
-  'busy' | 'notice' | 'onNext' | 'onHome' | 'review' | 'canUndo' | 'onUndo'> & { view: MatchView }) {
+function OwnResultScore({ view }: { view: MatchView }) {
+  const self = view.players.find(player => player.seat === view.human);
+  if (!self) return null;
+  if (view.phase === 'match-end') {
+    const final = view.final?.scores[view.human] ?? self.score;
+    return <dl className="own-result-score own-result-score--final" aria-label="あなたの最終点">
+      <div><dt>あなたの最終点</dt><dd>{points.format(final)}<small>点</small></dd></div>
+    </dl>;
+  }
+  const change = view.result?.delta[view.human];
+  if (change == null) return null;
+  const deposit = view.result?.settlement.riichiPaid[view.human] ?? 0;
+  return <div className="own-result-summary">
+    <dl className="own-result-score" aria-label="あなたの局収支" data-result-change={change}>
+      <div className="own-result-score__net" data-direction={change > 0 ? 'plus' : change < 0 ? 'minus' : 'none'}>
+        <dt>あなたの増減</dt><dd>{change === 0 ? '±0' : delta(change)}<small>点</small></dd>
+      </div>
+      <div><dt>局前</dt><dd>{points.format(self.score - change)}<small>点</small></dd></div>
+      <div><dt>局後</dt><dd><span className="own-result-score__arrow" aria-hidden="true">→</span>{points.format(self.score)}<small>点</small></dd></div>
+    </dl>
+    {deposit > 0 && <p>この局で払った立直の{points.format(deposit)}点を含む増減です</p>}
+  </div>;
+}
+
+function ResultDialog({ view, busy, notice, onNext, onHome, review, canUndo, onUndo, onReviewRetry, focusReview, findLastRehearsal }: Pick<GameScreenProps,
+  'busy' | 'notice' | 'onNext' | 'onHome' | 'review' | 'canUndo' | 'onUndo' | 'onReviewRetry' | 'focusReview' | 'findLastRehearsal'> & { view: MatchView }) {
   const ended = view.phase === 'match-end';
   const order = view.final?.order ?? [...view.players].sort((a, b) => b.score - a.score).map(player => player.seat);
   const scoreDelta = view.result?.delta;
   const selfRank = order.indexOf(view.human) + 1;
+  const localReview = useMemo(() => !review || ended ? review : reviewItemsForRound(review, view), [review, ended, view]);
+  const reviewAnchor = useRef<HTMLDivElement>(null);
+  const showReview = () => {
+    reviewAnchor.current?.focus({ preventScroll: true });
+    reviewAnchor.current?.scrollIntoView({ block: 'start' });
+  };
+  useLayoutEffect(() => { if (focusReview) showReview(); }, [focusReview]);
+  const footer = <>
+    {canUndo && <button type="button" className="dialog-secondary" disabled={busy} onClick={onUndo}>待った</button>}
+    {!!localReview?.length && <button type="button" className="dialog-secondary" onClick={showReview}>振り返り</button>}
+    <button type="button" className="dialog-primary" onClick={ended ? onHome : onNext} disabled={busy} data-dialog-focus>
+      {ended ? '対局選択へ' : '次局へ'}
+    </button>
+  </>;
   return <TableDialog kind="result" eyebrow={ended ? '四人東風 終局' : roundLabel(view)} ready={!busy}
-    title={ended ? `${selfRank}位で終局` : view.result?.title ?? '局終了'}>
+    title={ended ? `${selfRank}位で終局` : view.result?.title ?? '局終了'} footer={footer}>
     {notice && <p className="dialog-status" role="status">{notice}</p>}
+    <OwnResultScore view={view} />
     {!ended && !view.result?.settlement && view.result?.details.length ? <p className="dialog-result-details">{view.result.details.join(' ・ ')}</p> : null}
     {(ended || !view.result?.settlement) && <ol className="dialog-score-list" aria-label={ended ? '最終順位' : '点棒の移動'}>
       {order.map((seat, index) => {
@@ -358,28 +443,28 @@ function ResultDialog({ view, busy, notice, onNext, onHome, review, canUndo, onU
       })}
     </ol>}
     <Settlement view={view} />
-    <div className="dialog-actions">
-      {canUndo && <button type="button" className="dialog-secondary" disabled={busy} onClick={onUndo}>待った</button>}
-      <button type="button" className={ended ? 'dialog-primary' : 'dialog-secondary'} onClick={onHome}
-        data-dialog-focus={ended ? '' : undefined}>{ended ? '対局選択へ' : '対局を中断'}</button>
-      {!ended && <button type="button" className="dialog-primary" onClick={onNext} disabled={busy} data-dialog-focus>次局へ</button>}
-    </div>
-    {review && <><BeginnerReview items={review} /><ReviewEstimates items={review} /></>}
+    {!!localReview?.length && <div ref={reviewAnchor} className="dialog-review-anchor" tabIndex={-1} aria-label="振り返りと局の試算">
+      <BeginnerReview items={localReview} onRetry={busy ? undefined : onReviewRetry} findLastRehearsal={findLastRehearsal} />
+      <ReviewEstimates items={localReview} />
+    </div>}
+    {!ended && <button type="button" className="dialog-secondary dialog-suspend" onClick={onHome}>対局を中断</button>}
   </TableDialog>;
 }
 
 export default function GameScreen(props: GameScreenProps) {
-  const { view, levels, hasResume, busy, notice, onStart, onResume, onAction, onNext, onHome, onLevels, onPause, canUndo, onUndo, practice, review } = props;
+  const { view, levels, hasResume, busy, notice, onStart, onResume, onAction, onNext, onHome, onLevels, onPause, canUndo, onUndo,
+    practice, rehearsal, reference, onPracticeExit, onReviewRetry, focusReview, findLastRehearsal, review, assistanceScope } = props;
   const [readings, setReadings] = useState(initialReadings);
   const [menu, setMenu] = useState(false);
   const [guide, setGuide] = useState(false);
   const [selection, setSelection] = useState<{ decision: string; action?: string; riichi: boolean } | null>(null);
-  const [helpTiming, setHelpTiming] = useState<HelpTiming>('live');
+  const [helpTiming, setHelpTiming] = useState<HelpTiming>(() => rehearsal ? 'manual' : initialHelpTiming());
   const [preview, setPreview] = useState<{ decision: string; actionId: string } | null>(null);
   const [estimateFocus, setEstimateFocus] = useState<{ decision: string; actionId: string } | null>(null);
   const [coach, setCoach] = useState<{ decision: string; mode: PanelMode } | null>(null);
   const [marks, setMarks] = useState<{ decision: string; mark: CoachMark } | null>(null);
   const coachTrigger = useRef<HTMLButtonElement>(null);
+  const exposures = useRef(new Map<string, SeenAssistance>());
   const playing = view?.phase === 'playing';
   const decision = playing ? view.decision : null;
   const actions = decision?.actions ?? [];
@@ -395,6 +480,8 @@ export default function GameScreen(props: GameScreenProps) {
   const comparison = coachMode === 'compare';
   const live = canCoach && !menu && helpTiming === 'live';
   const previewDiscardId = preview && preview.decision === decision?.id ? preview.actionId : undefined;
+  const previewTileId = actions.find(action => action.id === previewDiscardId)?.tileId;
+  const previewTile = previewTileId ? view?.hand.find(tile => tile.id === previewTileId) : undefined;
   const distance = useMemo(() => playing && view ? tenpaiDistance(view, previewDiscardId) : null,
     [playing, previewDiscardId, view]);
   const wantsAnalysis = comparison || live;
@@ -414,6 +501,15 @@ export default function GameScreen(props: GameScreenProps) {
     previewId: previewDiscardId,
     riichiMode: riichi,
   }) : null;
+  const visibleAssistance: SeenAssistance | undefined = cue ? 'live' : coachMode ? 'hint' : undefined;
+  const positionKey = useMemo(() => view ? exposureKey(view) : undefined, [view]);
+  useLayoutEffect(() => {
+    if (!view) exposures.current.clear();
+    if (!positionKey || !visibleAssistance) return;
+    // Closing advice or using undo cannot make an already displayed answer unseen.
+    if (exposures.current.get(positionKey) !== 'live') exposures.current.set(positionKey, visibleAssistance);
+    if (assistanceScope) storeExposure(assistanceScope, positionKey, visibleAssistance);
+  }, [view, positionKey, visibleAssistance, assistanceScope]);
   const pendingCall = selected && !selected.tileId ? selected : null;
   const offered = decision?.offered;
   const callHint = pendingCall ? pendingCall.kind === 'pass' ? '和了を見送るとフリテンになります' : `${pendingCall.label}を選択中`
@@ -458,6 +554,14 @@ export default function GameScreen(props: GameScreenProps) {
     setReadings(next);
     try { localStorage.setItem(READINGS_KEY, next ? 'on' : 'off'); } catch { /* optional preference */ }
   };
+  const changeHelpTiming = (next: HelpTiming) => {
+    setHelpTiming(next);
+    setCoach(null);
+    setMarks(null);
+    if (!practice) {
+      try { localStorage.setItem(HELP_TIMING_KEY, next); } catch { /* Optional preference. */ }
+    }
+  };
   const undo = () => {
     if (!canUndo || busy) return;
     setSelection(null);
@@ -469,7 +573,9 @@ export default function GameScreen(props: GameScreenProps) {
   };
   const commit = (action: Action) => {
     if (!decision || busy) return;
-    onAction(decision.id, action.id);
+    const seen = positionKey ? chooseExposure(exposures.current.get(positionKey),
+      assistanceScope ? loadExposure(assistanceScope, positionKey) : undefined) : undefined;
+    onAction(decision.id, action.id, seen ?? 'none');
     setSelection(null);
     setPreview(null);
     setCoach(null);
@@ -487,7 +593,7 @@ export default function GameScreen(props: GameScreenProps) {
     setMarks(null);
   };
 
-  const turnText = !view ? '' : practice ? decision ? '練習・南家9巡目' : '練習終了' : !playing ? '局終了' :
+  const turnText = !view ? '' : practice ? decision ? rehearsal ? 'この一打を解き直す' : '練習・南家9巡目' : '練習終了' : !playing ? '局終了' :
     decision?.offered ? '鳴き・和了の選択' : decision ? 'あなたの手番' :
     view.player === view.human ? '対局進行中' : `${NAMES[relative(view.player, view.human)]}の手番`;
   return <main className="table-stage" aria-label="麻雀検討卓">
@@ -531,7 +637,7 @@ export default function GameScreen(props: GameScreenProps) {
           metrics={cue && Object.keys(cue.tiles).length ? cue.tiles : undefined} showAdvice={helpTiming === 'live'} readings={readings}
           previewId={previewDiscardId}
           onPreview={id => { if (live) setPreview(decision && id ? { decision: decision.id, actionId: id } : null); }} />
-        {distance && <TenpaiIndicator {...distance} />}
+        {distance && <TenpaiIndicator {...distance} previewName={previewTile && tileName(previewTile.code)} />}
         {playing && <ContextActions view={view} selected={selected} riichi={riichi} busy={busy}
           callHint={callHint} hintInLive={hintInLive}
           onArm={() => decision && setSelection({ decision: decision.id, riichi: !riichi })}
@@ -565,42 +671,36 @@ export default function GameScreen(props: GameScreenProps) {
         <summary>対局設定</summary>
         <MatchSettings levels={levels} busy={busy} onLevels={onLevels} />
         <ReadingSetting value={readings} onChange={changeReadings} />
+        <HelpTimingSetting value={helpTiming} onChange={changeHelpTiming} />
       </details>
     </TableDialog>}
     {view && playing && menu && !guide && <TableDialog key="menu" kind="menu" title="対局メニュー" onDismiss={() => toggleMenu(false)}>
       {notice && <p className="dialog-status" role="status">{notice}</p>}
       {!practice && <MatchSettings levels={levels} busy={busy} onLevels={onLevels} inMatch />}
       <ReadingSetting value={readings} onChange={changeReadings} />
-      <label className="coach-mode-setting">
-        <span>卓上の助言</span>
-        <select value={helpTiming} onChange={event => {
-          setHelpTiming(event.target.value as HelpTiming);
-          setCoach(null);
-          setMarks(null);
-        }}>
-          <option value="live">リアルタイム</option>
-          <option value="manual">必要なときに開く</option>
-          <option value="off">対局中は表示しない</option>
-        </select>
-      </label>
+      <HelpTimingSetting value={helpTiming} onChange={changeHelpTiming} />
       <div className="dialog-actions">
         <button type="button" className="dialog-primary" onClick={() => setGuide(true)}>役・役牌一覧</button>
         <button type="button" className="dialog-secondary" onClick={suspend}>{practice ? '練習をやり直す' : '対局を中断'}</button>
       </div>
-      {practice && <a className="dialog-credit" href="#">対局へ戻る</a>}
+      {onPracticeExit ? <button type="button" className="dialog-secondary" onClick={onPracticeExit}>元の振り返りに戻る</button> :
+        practice && <a className="dialog-credit" href="#">対局へ戻る</a>}
       <a className="dialog-credit" href={`${import.meta.env.BASE_URL}third-party-notices.txt`} target="_blank" rel="noreferrer">素材・ライセンス</a>
     </TableDialog>}
     {view && playing && menu && guide && <TableDialog key="guide" kind="guide" title="役・役牌一覧"
       eyebrow="対局中に見られる早見表" onDismiss={() => setGuide(false)}><YakuGuide view={view} /></TableDialog>}
     {view && !playing && <ResultDialog key={view.phase} view={view} busy={busy} notice={notice} onNext={onNext}
-      onHome={suspend} review={review} canUndo={canUndo} onUndo={undo} />}
-    {practice && view && !decision && <TableDialog kind="result" title="練習結果" eyebrow="固定局面">
-      {review && <><BeginnerReview items={review} /><ReviewEstimates items={review} /></>}
+      onHome={suspend} review={review} canUndo={canUndo} onUndo={undo} onReviewRetry={onReviewRetry}
+      focusReview={focusReview} findLastRehearsal={findLastRehearsal} />}
+    {practice && view && !decision && <TableDialog kind="result" title={rehearsal ? '解き直しの結果' : '練習結果'}
+      eyebrow={rehearsal ? `${roundLabel(view)}・一打の練習` : '固定局面'}>
+      {review && <><BeginnerReview items={review} reference={reference} /><ReviewEstimates items={review} /></>}
       <div className="dialog-actions">
-        {canUndo && <button type="button" className="dialog-primary" onClick={undo} data-dialog-focus>待った</button>}
-        <button type="button" className="dialog-secondary" onClick={suspend}>練習をやり直す</button>
+        {!rehearsal && canUndo && <button type="button" className="dialog-primary" onClick={undo} data-dialog-focus>待った</button>}
+        <button type="button" className="dialog-secondary" onClick={suspend}>{rehearsal ? 'もう一度解く' : '練習をやり直す'}</button>
+        {onPracticeExit && <button type="button" className="dialog-primary" onClick={onPracticeExit} data-dialog-focus>元の振り返りに戻る</button>}
       </div>
-      <a className="dialog-credit" href="#">対局へ戻る</a>
+      {!onPracticeExit && <a className="dialog-credit" href="#">対局へ戻る</a>}
     </TableDialog>}
   </main>;
 }

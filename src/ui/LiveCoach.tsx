@@ -48,8 +48,7 @@ export default function LiveCoach({ cue, callHint }: { cue: LiveCue; callHint?: 
     const values = row.shanten === null ? undefined : groups.get(row.shanten);
     return values && values.length > 1 ? Math.max(1, ...values) : null;
   };
-  const focus = cue.rows.find(row => row.kind === 'focus') ?? cue.rows[0];
-  const label = focus?.shanten === 0 ? '待ち' : '受け入れ';
+  const label = cue.waitSource?.shanten === 0 ? '待ち' : '受け入れ';
   const available = [...cue.waits].filter(wait => wait.remaining > 0)
     .sort((a, b) => b.remaining - a.remaining || a.code.localeCompare(b.code));
   const visible = available.slice(0, 4);
@@ -66,8 +65,10 @@ export default function LiveCoach({ cue, callHint }: { cue: LiveCue; callHint?: 
       {cue.rows.map(row => <Candidate key={row.kind} row={row} maximum={barMaximum(row)} />)}
     </ul>}
     {available.length > 0 && <div className="live-coach__wait">
-      <div className="live-coach__wait-label"><b>{label}</b></div>
-      <ul aria-label={`${label}の牌と、見えていない枚数の上限`}>
+      <div className="live-coach__wait-label">
+        {cue.waitSource && <span>{cue.waitSource.label.replace(/を切る$/u, '切り')}</span>}<b>{label}</b>
+      </div>
+      <ul aria-label={`${cue.waitSource ? `${cue.waitSource.label}・` : ''}${label}の牌と、見えていない枚数の上限`}>
         {visible.map(wait => <li key={wait.code} data-live-wait={wait.code}
           aria-label={`${tileName(wait.code)} 最大${wait.remaining}枚`}>
           <TileFace code={wait.code} decorative />

@@ -361,6 +361,7 @@ class EastMatchEngine implements RecordedMatchEngine {
   private result: RoundResult | null = null;
   private final: FinalResult | null = null;
   private roundStart: Scores = [25000, 25000, 25000, 25000];
+  private roundStartHonba = 0;
   private decisionSequence = 0;
   private operationSequence = 0;
   private previousStep: StepRecord | null = null;
@@ -389,6 +390,7 @@ class EastMatchEngine implements RecordedMatchEngine {
       const prepared = wall ? null : this.takePreparedWall();
       originalQipai(wall ?? prepared!.wall);
       this.roundStart = asScores(this.game.model.defen);
+      this.roundStartHonba = this.game.model.changbang;
       this.result = null;
     };
 
@@ -426,8 +428,11 @@ class EastMatchEngine implements RecordedMatchEngine {
       phase: this.phase,
       roundWind: core.zhuangfeng,
       round: core.jushu + 1,
-      honba: core.changbang,
-      sticks: core.lizhibang,
+      honba: this.phase === 'playing' ? core.changbang : (this.result?.settlement.honba ?? core.changbang),
+      // Core awards any deposits left on the table to first place in jieju(),
+      // but retains lizhibang in its final model. Do not expose the same points
+      // twice after they have already been included in the final scores.
+      sticks: this.phase === 'match-end' ? 0 : core.lizhibang,
       remaining: publicModel.shan?.paishu ?? 70,
       player: currentPlayer,
       players,
@@ -813,7 +818,7 @@ class EastMatchEngine implements RecordedMatchEngine {
     const details = wins.flatMap(win => [`${win.handPoints}点`, ...win.yaku.map(yaku => yaku.name)]);
     const tenpai = pingju?.name === '荒牌平局' ? seatsByWind.filter((_, wind) => !!pingju.shoupai[wind]) : undefined;
     return { title, delta, details, settlement: {
-      roundWind: asSeat(model.zhuangfeng), round: model.jushu + 1, seatsByWind,
+      roundWind: asSeat(model.zhuangfeng), round: model.jushu + 1, honba: this.roundStartHonba, seatsByWind,
       before, after, delta: payout, riichiPaid: asScores(before.map((score, seat) => this.roundStart[seat] - score)),
       wins, tenpai,
     } };

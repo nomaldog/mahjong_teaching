@@ -1,9 +1,15 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { deriveDecisionContext } from '../coach/decision-context';
+import type { DecisionFacts } from '../coach/decision-context';
 import type {
   CallShape, CoachAnalysis, CoachDiscard, CoachMark, RiskEvidence, RonOption, Shape,
 } from '../coach/types';
 import type { MatchView } from '../engine/types';
+import { estimatePosition } from '../estimate/position';
+import type { EstimatePosition } from '../estimate/types';
+import DecisionContext, { DiscardPair } from './DecisionContext';
+import EstimatePanel from './EstimatePanel';
 import TileFace, { tileName } from './Tile';
 import './coach-panel.css';
 
@@ -232,8 +238,12 @@ function DiscardButton({ candidate, focused, tags, onClick }: {
   </button>;
 }
 
-function DiscardComparison({ analysis, selectedActionId, onRiver, onCompare }: {
+function DiscardComparison({ analysis, facts, tiles, position, estimate, selectedActionId, onRiver, onCompare }: {
   analysis: CoachAnalysis;
+  facts: DecisionFacts;
+  tiles: MatchView['hand'];
+  position: EstimatePosition;
+  estimate?: ReactNode;
   selectedActionId: string | null;
   onRiver: CoachPanelProps['onRiver'];
   onCompare: CoachPanelProps['onCompare'];
@@ -262,7 +272,9 @@ function DiscardComparison({ analysis, selectedActionId, onRiver, onCompare }: {
   };
 
   return <>
-    <p className="coach-commit-state"><b>手の速さと守備を比べる</b> 0向聴はテンパイ。同じ向聴なら右の枚数が多い方が手は進みやすくなります。</p>
+    <DiscardPair facts={facts} tiles={tiles} candidates={analysis.discards} suggested={options.result}
+      renderEstimate={ids => <EstimatePanel position={position} analysis={analysis} forcedActionIds={ids} />} />
+    {estimate}
     <div className={`coach-candidates${showAll ? ' coach-candidates--all' : ''}`} id={expanded}
       role="group" aria-label={showAll ? '全候補' : '比較候補'}>
       {visible.map(candidate => <DiscardButton key={candidate.action.id} candidate={candidate}
@@ -335,6 +347,8 @@ export default function CoachPanel({ view, analysis, selectedActionId, mode, onE
   const headingRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const isQuestion = mode === 'question';
+  const facts = useMemo(() => isQuestion ? null : deriveDecisionContext(view), [isQuestion, view]);
+  const position = useMemo(() => isQuestion ? null : estimatePosition(view), [isQuestion, view]);
   const showCallFirst = !!analysis?.calls.length && (!analysis.discards.length ||
     analysis.calls.some(candidate => candidate.action.id === selectedActionId));
   const title = isQuestion ? '考えるヒント' : (showCallFirst ? '鳴き・見送りの比較' : '打牌の比較');
@@ -366,14 +380,17 @@ export default function CoachPanel({ view, analysis, selectedActionId, mode, onE
       </button>
     </header>
     <div className="coach-body">
-      {!isQuestion && estimate}
+      {facts && <DecisionContext facts={facts} />}
+      {!isQuestion && (!analysis?.discards.length || showCallFirst) && estimate}
       {isQuestion ? <>
         <p className="coach-question">{question(view)}</p>
         <button className="coach-primary" type="button" onClick={onExplain}>候補を比較</button>
       </> : analysis ? <>
         {showCallFirst && <CallComparison key={`calls-${view.decision?.id}`}
           calls={analysis.calls} visibility={analysis.visibility} selectedActionId={selectedActionId} onCompare={onCompare} />}
-        {analysis.discards.length !== 0 && <DiscardComparison key={view.decision?.id} analysis={analysis}
+        {facts && position && analysis.discards.length !== 0 && <DiscardComparison key={view.decision?.id}
+          analysis={analysis} facts={facts} tiles={view.hand} position={position}
+          estimate={showCallFirst ? undefined : estimate}
           selectedActionId={selectedActionId} onRiver={onRiver} onCompare={onCompare} />}
         {!showCallFirst && analysis.calls.length !== 0 && <CallComparison key={`calls-${view.decision?.id}`}
           calls={analysis.calls} visibility={analysis.visibility} selectedActionId={selectedActionId} onCompare={onCompare} />}

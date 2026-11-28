@@ -1,0 +1,333 @@
+.decision-context,
+.decision-pair {
+  display: grid;
+  gap: .32em;
+  margin: .36em 0;
+  padding: .4em;
+  border: var(--coach-line, 1px) solid var(--coach-divider, #96c9cd4a);
+  border-radius: .42em;
+  background: #122f3e;
+  line-height: 1.35;
+}
+
+.decision-context {
+  padding: 0 .42em;
+}
+
+.decision-context__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.decision-context__summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .2em;
+  min-height: var(--coach-target, 2.75rem);
+  padding: .22em .1em;
+  border-radius: .25em;
+  color: #eaf8f9;
+  font-size: .9em;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.decision-context__summary::after {
+  content: '＋';
+  flex: none;
+  color: #aee4e7;
+}
+
+.decision-context details[open] .decision-context__summary::after {
+  content: '−';
+}
+
+.decision-context__summary > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15em .55em;
+}
+
+.decision-context details[open] > :not(summary) {
+  margin-block-start: .4em;
+}
+
+.decision-context details[open] {
+  padding-block-end: .45em;
+}
+
+.decision-pair h3 {
+  margin: 0;
+  font-size: 1em;
+}
+
+.decision-context__score,
+.decision-context__dora {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25em .65em;
+  align-items: baseline;
+  font-size: .9em;
+}
+
+.decision-context__score > b {
+  color: #aee4e7;
+}
+
+.decision-context__score span,
+.decision-dora-breakdown {
+  color: #c8e0e4;
+}
+
+.decision-context__dora {
+  align-items: center;
+  padding-block: .4em;
+  border-block: var(--coach-line, 1px) solid #98c7cf3b;
+}
+
+.decision-context__dora ul,
+.decision-context__opponents {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: .3em;
+}
+
+.decision-context__dora li {
+  display: flex;
+  align-items: center;
+  gap: .12em;
+  padding-inline: .25em;
+  border-radius: .24em;
+  background: #284858;
+}
+
+.mahjong-board .decision-context__dora .mj-tile {
+  --tile-w: 1.05em;
+}
+
+.decision-context__opponents {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.decision-context__opponents > li {
+  display: grid;
+  align-content: start;
+  gap: .08em;
+  padding: .25em .4em;
+  border-radius: .26em;
+  background: #1b3c4b;
+  color: #dceef1;
+  font-size: .88em;
+}
+
+.decision-context__opponents small,
+.decision-context__note {
+  color: #c5dce1;
+  font-size: .86em;
+}
+
+.decision-context__riichi {
+  color: #ffd79c;
+  font-weight: 750;
+}
+
+.decision-context__note {
+  margin: 0;
+}
+
+.decision-pair__slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35em;
+}
+
+.decision-pair__slot {
+  display: grid;
+  align-content: start;
+  gap: .18em;
+  min-width: 0;
+  padding: .35em;
+  border: var(--coach-line, 1px) solid #98c7cf3b;
+  border-radius: .32em;
+  background: #193b4a;
+}
+
+.decision-pair__slot label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .18em;
+  color: #aee4e7;
+  font-size: .9em;
+  font-weight: 750;
+}
+
+.decision-pair__slot-id {
+  color: #b5eceb;
+  font-size: 1.2em;
+  line-height: 1;
+}
+
+.decision-pair__slot select {
+  min-height: var(--coach-target, 2.75rem);
+  min-inline-size: 0;
+  inline-size: 100%;
+  padding-inline: .25em;
+  color-scheme: dark;
+  border: var(--coach-line, 1px) solid #96c9cdb0;
+  border-radius: .27em;
+  background: #0e2a3b;
+  color: #f5fafb;
+  font: inherit;
+}
+
+.decision-pair__slot select:focus-visible,
+.decision-context__summary:focus-visible,
+.decision-pair__reason summary:focus-visible {
+  outline: 2px solid #a9f2eb;
+  outline-offset: 2px;
+}
+
+.decision-pair__main {
+  display: flex;
+  align-items: baseline;
+  gap: 0 .28em;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.decision-pair__dora,
+.decision-pair__quick-safety {
+  display: grid;
+  gap: .12em;
+}
+
+.decision-pair__dora,
+.decision-pair__quick-safety,
+.decision-pair__main small {
+  font-size: .88em;
+}
+
+.decision-pair__main > b {
+  color: #bbefe0;
+}
+
+.decision-pair__main strong {
+  color: #fff1bf;
+  font-size: 1.18em;
+  font-variant-numeric: tabular-nums;
+}
+
+.decision-pair__quick-safety {
+  color: #bcdbe0;
+}
+
+.decision-pair__quick-safety [data-genbutsu] {
+  color: #b6f2de;
+  font-weight: 750;
+}
+
+.decision-pair__tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35em;
+}
+
+.decision-pair__tools button {
+  min-height: var(--coach-target, 2.75rem);
+  padding: .32em .28em;
+  border: var(--coach-line, 1px) solid #98c7cf53;
+  border-radius: .28em;
+  background: #224653;
+  color: #ebf6f6;
+  font: inherit;
+  font-size: .86em;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.decision-pair__tools button:is(:hover, [aria-expanded="true"]) {
+  background: #315b69;
+}
+
+.decision-pair__dora [data-dora-loss] {
+  color: #ffd697;
+  font-weight: 700;
+}
+
+.decision-pair__safety {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: .9em;
+  text-align: start;
+}
+
+.decision-pair__safety tr {
+  border-bottom: var(--coach-line, 1px) solid #98c7cf53;
+}
+
+.decision-pair__safety :is(th, td) {
+  padding: .14em .15em;
+  text-align: start;
+  vertical-align: top;
+}
+
+.decision-pair__safety th:first-child {
+  width: 26%;
+}
+
+.decision-pair__safety tbody th {
+  padding-top: .65em;
+}
+
+.decision-pair__reason summary {
+  min-height: var(--coach-target, 2.75rem);
+  padding: .55em .16em;
+  border-radius: .25em;
+  cursor: pointer;
+  background: #244653;
+  color: #e1f0f0;
+  font-weight: 700;
+}
+
+.decision-pair__reason summary[data-risk="genbutsu"] {
+  background: #245651;
+  color: #c2f7e9;
+}
+
+.decision-pair__reason summary:is([data-risk="suji"], [data-risk="wall"]) {
+  background: #534729;
+  color: #ffecab;
+}
+
+.decision-pair__reason p {
+  margin: .4em 0;
+  color: #dceef1;
+}
+
+@media (orientation: portrait) and (max-width: 351px),
+  (orientation: landscape) and (max-height: 499px),
+  (orientation: landscape) and (pointer: coarse) {
+  /* The panel already says 打牌の比較. Keep the A/B group name for AT
+     without spending a second heading row on the narrowest hand layout. */
+  .decision-pair > h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

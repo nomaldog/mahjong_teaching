@@ -26,6 +26,8 @@ export interface LiveCue {
   message: string;
   rows: LiveRow[];
   waits: EffectiveTile[];
+  /** Labels the same action and shape that supply `waits`. */
+  waitSource?: { label: string; shanten: number };
   mark: CoachMark | null;
   badges: Record<string, LiveTileBadge>;
   tiles: LiveTileMetricsById;

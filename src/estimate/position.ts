@@ -1,6 +1,6 @@
 import { coachObservation } from '../coach/analyze';
 import type { CoachAnalysis, CoachDiscard } from '../coach/types';
-import type { Action, MatchView } from '../engine/types';
+import type { Action, Assistance, MatchView } from '../engine/types';
 import type { Candidate, EstimatePosition, ReviewItem } from './types';
 
 export function estimatePosition(view: MatchView): EstimatePosition {
@@ -16,12 +16,26 @@ export function estimatePosition(view: MatchView): EstimatePosition {
   };
 }
 
-export function selectCandidates(position: EstimatePosition, analysis: CoachAnalysis, selectedId?: string): Candidate[] {
+export type PinnedPair = readonly [string, string];
+
+export function selectCandidates(position: EstimatePosition, analysis: CoachAnalysis, selectedId?: string,
+  forcedActionIds?: PinnedPair): Candidate[] {
   const actions = position.decision?.actions ?? [];
+  const tileFor = (action: Action) => position.hand.find(tile => tile.id === action.tileId);
+  if (forcedActionIds) {
+    // The qualitative panel pins decisions by physical action ID, preserving
+    // even intentionally equivalent copies and the explicit A/B order.
+    if (forcedActionIds[0] === forcedActionIds[1] ||
+      (position.window !== 'draw' && position.window !== 'after-call')) return [];
+    const a = actions.find(action => action.id === forcedActionIds[0]);
+    const b = actions.find(action => action.id === forcedActionIds[1]);
+    const legal = (action?: Action): action is Action => !!action &&
+      (action.kind === 'discard' || action.kind === 'riichi') && !!tileFor(action);
+    return legal(a) && legal(b) ? [{ action: a }, { action: b }] : [];
+  }
   const selected = actions.find(action => action.id === selectedId);
   const choices: Candidate[] = [];
   const seen = new Set<string>();
-  const tileFor = (action: Action) => position.hand.find(tile => tile.id === action.tileId);
   const add = (action?: Action) => {
     if (!action || choices.length === 4) return;
     const tile = tileFor(action);
@@ -62,9 +76,10 @@ export function selectCandidates(position: EstimatePosition, analysis: CoachAnal
   return choices;
 }
 
-export function recordReview(view: MatchView, actionId: string): ReviewItem | null {
+export function recordReview(view: MatchView, actionId: string, assistance?: Assistance): ReviewItem | null {
   const action = view.decision?.actions.find(candidate => candidate.id === actionId);
   if (!action || view.decision!.actions.length < 2 || action.kind === 'abort' ||
     action.kind === 'ron' || action.kind === 'tsumo') return null;
-  return { position: estimatePosition(view), actionId, label: action.label };
+  return { position: estimatePosition(view), actionId, label: action.label,
+    ...(assistance ? { assistance } : {}) };
 }

@@ -19,10 +19,23 @@
 
 .beginner-review__heading h2 { margin: 0; font-size: 1.04rem; }
 .beginner-review__heading span, .beginner-review__note { color: #b6d2d7; font-size: .78rem; }
+.beginner-review--good { border-color: #75cfa78f; }
+.beginner-review--improve { border-color: #f0c26f9c; }
+.beginner-review--tradeoff { border-color: #84c6c6a8; }
+.beginner-review__headline strong { color: #ffe1a0; }
+.beginner-review--good .beginner-review__headline strong { color: #a9edca; }
+.beginner-review__provenance {
+  color: #b6d2d7;
+  font-size: .78rem;
+}
+.beginner-review__retry-change {
+  padding-inline-start: .55rem;
+  border-inline-start: 2px solid #8fcfd0;
+}
 
 .beginner-review__choices {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .38rem;
   margin: .52rem 0;
   padding: 0;
@@ -30,8 +43,9 @@
 }
 
 .beginner-review__choice {
-  flex: 1 1 11rem;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
   align-items: center;
   gap: .45rem;
   min-width: 0;
@@ -40,10 +54,36 @@
   background: #1d414c;
 }
 
-.beginner-review__choice .mj-tile { --tile-w: 1.32rem; }
+.beginner-review__choice .mj-tile { --tile-w: 1.24rem; }
 .beginner-review__choice div { min-width: 0; display: grid; }
-.beginner-review__choice small { color: #d0e7e9; font-size: .77rem; }
-.beginner-review__choice span { font-size: .83rem; }
+.beginner-review__choice small { color: #d0e7e9; font-size: .73rem; }
+.beginner-review__choice strong { font-size: .9rem; }
 .beginner-review p { margin: .36rem 0 0; }
+.beginner-review p.beginner-review__metrics {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: .02rem;
+  margin: 0;
+  padding-block-start: .2rem;
+  border-block-start: 1px solid #99cfcd4d;
+  font-size: .74rem;
+  line-height: 1.3;
+}
+
+.beginner-review__metrics b { color: #c6f3e5; font-size: 1.17em; font-variant-numeric: tabular-nums; }
 .beginner-review__next { display: grid; }
 .beginner-review__next strong { color: #ffe1a0; }
+.beginner-review__retry {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: .62rem;
+  border: 1px solid #9bd4d2;
+  border-radius: .42rem;
+  background: #245565;
+  color: #f5ffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.beginner-review__retry:hover { background: #2d6877; }
+.beginner-review__retry:focus-visible { outline: 3px solid #ffe1a0; outline-offset: 2px; }

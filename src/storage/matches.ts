@@ -123,7 +123,8 @@ function isEvent(value: unknown): value is SavedEvent {
   switch (event.type) {
     case 'next': return true;
     case 'levels': return isLevels(event.levels);
-    case 'action': return typeof event.decisionId === 'string' && typeof event.actionId === 'string';
+    case 'action': return typeof event.decisionId === 'string' && typeof event.actionId === 'string' &&
+      (event.assistance === undefined || ['none', 'live', 'hint'].includes(event.assistance));
     case 'engine-step': return !!event.step &&
       (event.step.kind === 'cpu' || event.step.kind === 'transition') && Number.isSafeInteger(event.step.sequence);
     default: return false;
@@ -169,25 +170,55 @@ export async function claimMatch(database: IDBDatabase, expected: SavedMatch): P
   return match;
 }
 
-/** Only the latest tab may append, and the event and revision are committed together. */
-export async function appendEvent(database: IDBDatabase, expected: SavedMatch, event: SavedEvent): Promise<SavedMatch> {
+/** Only the latest tab may append. A whole ordered batch and its revision commit together. */
+export async function appendEvents(database: IDBDatabase, expected: SavedMatch, events: readonly SavedEvent[]): Promise<SavedMatch> {
+  const batch = [...events];
   const transaction = database.transaction(['meta', 'matches', 'events'], 'readwrite');
   const done = completed(transaction);
   const store = transaction.objectStore('matches');
-  const [activeId, saved] = await Promise.all([
-    request(transaction.objectStore('meta').get(ACTIVE)),
-    request(store.get(expected.id)),
-  ]);
-  if (activeId !== expected.id || !isSavedMatch(saved) ||
-      saved.owner !== expected.owner || saved.revision !== expected.revision || saved.branch !== expected.branch) {
-    await done;
-    throw new SaveConflict('The active match has a newer owner or revision');
-  }
-  const match = { ...saved, revision: saved.revision + 1 };
-  transaction.objectStore('events').add({ id: match.id, seq: match.revision, event });
-  store.put(match);
+  const activeRequest = transaction.objectStore('meta').get(ACTIVE);
+  const savedRequest = store.get(expected.id);
+  const match = await new Promise<SavedMatch>((resolve, reject) => {
+    const queueWrites = () => {
+      if (activeRequest.readyState !== 'done' || savedRequest.readyState !== 'done') return;
+      const saved = savedRequest.result;
+      if (activeRequest.result !== expected.id || !isSavedMatch(saved) ||
+          saved.owner !== expected.owner || saved.revision !== expected.revision || saved.branch !== expected.branch) {
+        reject(new SaveConflict('The active match has a newer owner or revision'));
+        return;
+      }
+      if (!batch.length) { resolve(saved); return; }
+      const revision = saved.revision + batch.length;
+      if (!Number.isSafeInteger(revision)) { reject(new RangeError('Invalid saved revision')); return; }
+      const updated = { ...saved, revision };
+      // Queue all writes inside the last request callback. A browser may
+      // deactivate a transaction across an awaited continuation.
+      try {
+        const log = transaction.objectStore('events');
+        batch.forEach((event, index) => log.add({ id: updated.id, seq: saved.revision + index + 1, event }));
+        store.put(updated);
+      } catch (error) {
+        // A synchronous DataCloneError after earlier adds would otherwise
+        // let those writes commit when the callback returns.
+        transaction.abort();
+        reject(error);
+        return;
+      }
+      resolve(updated);
+    };
+    activeRequest.onsuccess = savedRequest.onsuccess = queueWrites;
+    activeRequest.onerror = () => reject(activeRequest.error);
+    savedRequest.onerror = () => reject(savedRequest.error);
+  }).catch(async error => {
+    await done.catch(() => {});
+    throw error;
+  });
   await done;
   return match;
+}
+
+export function appendEvent(database: IDBDatabase, expected: SavedMatch, event: SavedEvent): Promise<SavedMatch> {
+  return appendEvents(database, expected, [event]);
 }
 
 /** Remove the abandoned branch and update the active revision in the same transaction. */

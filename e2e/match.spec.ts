@@ -440,6 +440,157 @@ test('the keyboard can focus and discard a tile with one press of Enter', async 
   await expect(river).toHaveCount(1);
 });
 
+test('a result reopens the actual discard as a separate exercise and saves only its practice history', async ({ page, isMobile, browserName }) => {
+  // Windows WebKit emulation schedules the same persisted CPU steps more slowly.
+  test.setTimeout(browserName === 'webkit' ? 130_000 : 65_000);
+  await page.addInitScript(() => {
+    const timer = window.setTimeout.bind(window);
+    window.setTimeout = (callback, delay, ...args) => timer(callback, delay === 220 ? 5 : delay, ...args);
+  });
+  await startEast(page, isMobile);
+  const pick = (locator: Locator) => activate(locator, isMobile);
+  const retry = page.getByRole('button', { name: 'この局面を解き直す' });
+  const next = page.getByRole('button', { name: '次局へ', exact: true });
+  const choice = page.locator('button.action-chip--tsumo:enabled, button.action-chip--ron:enabled, button.action-chip--pass:enabled');
+  const board = decisionBoard(page);
+  const snapshots = new Map<string, { hand: string[]; rivers: string[]; score: string }>();
+  async function snapshot() {
+    return page.locator('.mahjong-board').evaluate(node => ({
+      hand: [...node.querySelectorAll('.human-hand button[data-tile-id]')].map(tile => tile.getAttribute('data-tile-id')!),
+      rivers: [...node.querySelectorAll('.table-river')].map(river =>
+        JSON.stringify([...river.querySelectorAll('.river-tile')].map(tile => [
+          tile.querySelector('[data-code]')?.getAttribute('data-code'),
+          tile.classList.contains('river-tile--declaration'), tile.classList.contains('river-tile--called'),
+        ]))),
+      score: node.querySelector('.table-scoreboard')?.textContent ?? '',
+    }));
+  }
+  for (let step = 0; step < 45 && !(await next.isVisible()); step++) {
+    await expect.poll(async () => (await next.isVisible()) || (await choice.count()) + (await enabledTiles(page).count()) > 0,
+      { timeout: 10_000, intervals: [30, 80, 150] }).toBe(true);
+    if (await next.isVisible()) break;
+    if (await choice.count()) await pick(choice.first());
+    else {
+      const id = await board.getAttribute('data-decision-id');
+      snapshots.set(id!, await snapshot());
+      await pick(enabledTiles(page).first());
+    }
+  }
+  await expect(next).toBeVisible();
+  await expect(next).toBeInViewport();
+  const reviewJump = page.getByRole('button', { name: '振り返り', exact: true });
+  await expect(reviewJump).toBeInViewport();
+  await pick(reviewJump);
+  await expect(retry).toBeVisible();
+  const resultTitle = await page.getByRole('dialog').getByRole('heading', { level: 1 }).innerText();
+  const before = await snapshot();
+  const review = page.getByRole('region', { name: '打牌のふり返り' });
+  await expect(review.getByRole('heading')).toBeInViewport();
+  await expect(review).toContainText(/リアルタイム.*助言/);
+  await pick(retry);
+  await expect(board.locator('.table-turn')).toContainText('この一打を解き直す');
+  await expect(page.getByTestId('tile-advice')).toHaveCount(0);
+  const rewindId = (await board.getAttribute('data-decision-id'))!;
+  expect(await snapshot()).toEqual(snapshots.get(rewindId));
+  await expect(page.getByRole('button', { name: '考えるヒント' })).toBeVisible();
+  await pick(enabledTiles(page).last());
+  const exercise = page.getByRole('dialog', { name: '解き直しの結果' });
+  await expect(exercise).toContainText(/前回は.*今回は/);
+  await pick(exercise.getByRole('button', { name: '元の振り返りに戻る' }));
+  await expect(page.getByRole('dialog', { name: resultTitle })).toBeVisible();
+  await expect(review.getByRole('heading')).toBeInViewport();
+  await expect(page.getByTestId('rehearsal-history')).toContainText('解き直し 1回・前回は助言を開かず');
+  expect(await snapshot()).toEqual(before);
+  await page.reload();
+  await pick(startDialog(page).getByRole('button', { name: '続きから' }));
+  await expect(page.getByTestId('rehearsal-history')).toContainText('解き直し 1回・前回は助言を開かず');
+  expect(await snapshot()).toEqual(before);
+});
+
+test('manual assistance persists after reload without counting a closed hint as an unassisted choice', async ({ page, isMobile }) => {
+  await openFromEast(page);
+  const pick = (locator: Locator) => activate(locator, isMobile);
+  const menu = startDialog(page);
+  await pick(menu.getByText('対局設定', { exact: true }));
+  await menu.getByRole('combobox', { name: '卓上の助言' }).selectOption('manual');
+  await pick(menu.getByRole('button', { name: '四人東風を始める' }));
+  const clue = page.getByRole('button', { name: '考えるヒント' });
+  await expect(clue).toBeVisible();
+  await expect(page.getByTestId('tile-advice')).toHaveCount(0);
+  await pick(clue);
+  await expect(page.getByRole('heading', { name: '考えるヒント' })).toBeVisible();
+  await pick(page.getByRole('button', { name: '助言を閉じる' }));
+  await page.reload();
+  await pick(startDialog(page).getByRole('button', { name: '続きから' }));
+  await expect(clue).toBeVisible();
+  await pick(enabledTiles(page).first());
+  await expect(page.getByTestId('human-river').locator('.river-tile')).toHaveCount(1);
+  const savedAssistance = async () => page.evaluate(() => new Promise<string[]>((resolve, reject) => {
+    const request = indexedDB.open('mahjong-teaching');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const events = database.transaction('events').objectStore('events').getAll();
+      events.onerror = () => { database.close(); reject(events.error); };
+      events.onsuccess = () => {
+        database.close();
+        resolve(events.result.filter(record => record.event.operation.type === 'action')
+          .map(record => record.event.operation.assistance));
+      };
+    };
+  }));
+  await expect.poll(savedAssistance).toEqual(['hint']);
+  await page.reload();
+  await pick(startDialog(page).getByRole('button', { name: '続きから' }));
+  await expect(clue).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('tile-advice')).toHaveCount(0);
+  await pick(enabledTiles(page).first());
+  await expect.poll(savedAssistance).toEqual(['hint', 'none']);
+});
+
+test('the CPU saves individual steps in fewer atomic writes without losing the next decision', async ({ page, isMobile }) => {
+  await page.addInitScript(() => {
+    const scope = window as Window & { testEventWrites?: number };
+    scope.testEventWrites = 0;
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function(names, mode, options) {
+      if (this.name === 'mahjong-teaching' && mode === 'readwrite' &&
+        (typeof names === 'string' ? names === 'events' : Array.from(names).includes('events'))) {
+        scope.testEventWrites = (scope.testEventWrites ?? 0) + 1;
+      }
+      return transaction.call(this, names, mode, options);
+    };
+  });
+  await startEast(page, isMobile);
+  const read = async () => page.evaluate(() => new Promise<{ keys: number[]; writes: number }>((resolve, reject) => {
+    const request = indexedDB.open('mahjong-teaching');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const events = database.transaction('events').objectStore('events').getAll();
+      events.onerror = () => { database.close(); reject(events.error); };
+      events.onsuccess = () => {
+        database.close();
+        resolve({ keys: events.result.map(event => event.seq), writes: (window as Window & { testEventWrites?: number }).testEventWrites ?? 0 });
+      };
+    };
+  }));
+  const before = await read();
+  const firstId = await decisionBoard(page).getAttribute('data-decision-id');
+  await activate(enabledTiles(page).first(), isMobile);
+  await expect.poll(() => decisionBoard(page).getAttribute('data-decision-id', { timeout: 9000 }), { timeout: 15_000 })
+    .not.toBe(firstId);
+  await expect(enabledTiles(page).first()).toBeEnabled({ timeout: 15_000 });
+  const after = await read();
+  expect(after.keys).toEqual(Array.from({ length: after.keys.length }, (_, i) => i + 1));
+  expect(after.keys.length - before.keys.length).toBeGreaterThan(after.writes - before.writes);
+  expect(after.writes - before.writes).toBeGreaterThan(1);
+  const restoredId = (await decisionBoard(page).getAttribute('data-decision-id'))!;
+  await page.reload();
+  await activate(startDialog(page).getByRole('button', { name: '続きから' }), isMobile);
+  await expect(decisionBoard(page)).toHaveAttribute('data-decision-id', restoredId);
+});
+
 test('continuous play reaches the final ranking and can reopen the result', async ({ page, isMobile }) => {
   test.skip(isMobile, 'The complete match is exercised in the desktop project.');
   test.setTimeout(90_000);
