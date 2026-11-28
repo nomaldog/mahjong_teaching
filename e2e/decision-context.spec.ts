@@ -75,6 +75,15 @@ test('keyboard pins two real discards, runs an exact 128-world comparison and th
   await aimFour();
   await expect(pair.locator('[data-compare-slot="A"]')).toContainText('待ち 最大4枚');
   await expect(pair.locator('[data-compare-slot="B"]')).toContainText('待ち 最大8枚');
+  const paths = pair.getByRole('region', { name: '二候補の打点の道' });
+  const pathsButton = pair.getByRole('button', { name: '打点の道' });
+  await expect(paths).toHaveCount(0);
+  await pathsButton.press('Enter');
+  await expect(paths.getByRole('listitem')).toHaveCount(2);
+  await expect(paths).toContainText('A · 四筒切り');
+  await expect(paths).toContainText('B · 五筒切り');
+  await expect(paths).toContainText(/\d[\d,]*点/);
+  await pathsButton.press('Enter');
   await pair.getByRole('button', { name: '相手別の守備根拠' }).press('Enter');
   const evidence = pair.getByLabel('候補A 北家 現物の根拠');
   await evidence.press('Enter');

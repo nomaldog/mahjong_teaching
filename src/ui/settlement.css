@@ -199,8 +199,8 @@
 .settlement-score-table tbody td:last-child { border-radius: 0 5px 5px 0; }
 .settlement-score-table th b { color: var(--settlement-gold); }
 .settlement-score-table th small { display: block; color: var(--settlement-muted); }
-.settlement-score-table tr[data-sign="plus"] .settlement-change { color: #a6f4c7; }
-.settlement-score-table tr[data-sign="minus"] .settlement-change { color: #ffc0b3; }
+.settlement-score-table tr[data-sign="plus"] .settlement-change { color: var(--tone-green); }
+.settlement-score-table tr[data-sign="minus"] .settlement-change { color: var(--tone-red); }
 .settlement-score-table tr[data-sign="even"] .settlement-change { color: var(--settlement-muted); }
 
 .settlement-score-panel[data-settled="false"] tr:not([data-sign="even"]) .settlement-score-current {

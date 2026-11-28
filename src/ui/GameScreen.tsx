@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { KeyboardEvent, ReactNode } from 'react';
 import { analyzeCoach, coachObservation } from '../coach/analyze';
 import { doraForIndicator } from '../coach/decision-context';
+import type { EfficiencyFeedback } from '../coach/efficiency-practice';
 import { chooseExposure, exposureKey, loadExposure, storeExposure, type SeenAssistance } from '../coach/exposure';
 import { reviewItemsForRound } from '../coach/lesson';
 import { liveCue } from '../coach/live';
@@ -13,6 +14,7 @@ import type { Action, ActionKind, Assistance, Difficulty, Levels, MatchView, Pla
 import { estimatePosition } from '../estimate/position';
 import type { ReviewItem } from '../estimate/types';
 import CoachPanel from './CoachPanel';
+import EfficiencyPracticeResult from './EfficiencyPracticeResult';
 import EstimatePanel, { ReviewEstimates } from './EstimatePanel';
 import BeginnerReview from './BeginnerReview';
 import LiveCoach from './LiveCoach';
@@ -26,6 +28,7 @@ import './game-screen.css';
 import './table.css';
 import './table-landscape.css';
 import './hand-advice.css';
+import './efficiency-shell.css';
 
 export interface GameScreenProps {
   view: MatchView | null;
@@ -51,6 +54,9 @@ export interface GameScreenProps {
   findLastRehearsal?: (item: ReviewItem) => RehearsalAttempt | undefined;
   review?: ReviewItem[];
   assistanceScope?: string;
+  efficiency?: {
+    index: number; total: number; title: string; focus: string; feedback: EfficiencyFeedback | null; firstCorrect: number;
+  };
 }
 
 const WINDS = ['東', '南', '西', '北'] as const;
@@ -215,15 +221,16 @@ function SeatScore({ player, position, active, coached }: {
   </div>;
 }
 
-function SeatTiles({ player, position, offered, coached }: {
+function SeatTiles({ player, position, offered, coached, showConcealed = true }: {
   player: PlayerView;
   position: Seat;
   offered?: Tile;
   coached: string[];
+  showConcealed?: boolean;
 }) {
   const side = DIRECTIONS[position];
   return <>
-    {position !== 0 && <FaceDownHand player={player} position={position} />}
+    {position !== 0 && showConcealed && <FaceDownHand player={player} position={position} />}
     <div className={`table-river table-river--${side}`} aria-label={`${NAMES[position]}の河`}
       data-testid={position === 0 ? 'human-river' : undefined}>
       {player.river.map(tile => <span key={tile.id} className={
@@ -238,15 +245,15 @@ function SeatTiles({ player, position, offered, coached }: {
   </>;
 }
 
-function DoraDisplay({ view }: { view: MatchView }) {
+function DoraDisplay({ view, indicatorOnly = false }: { view: MatchView; indicatorOnly?: boolean }) {
   const counts = new Map<string, number>();
   for (const indicator of view.dora) {
     const target = doraForIndicator(indicator.code);
     if (!indicator.concealed && target) counts.set(target, (counts.get(target) ?? 0) + 1);
   }
-  const actual = [...counts].map(([code, copies]) => `${tileName(code)}${copies > 1 ? `×${copies}` : ''}`).join('・');
+  const actual = indicatorOnly ? '' : [...counts].map(([code, copies]) => `${tileName(code)}${copies > 1 ? `×${copies}` : ''}`).join('・');
   const doraText = actual && <><span>ドラ</span> <b>{actual}</b></>;
-  return <div className="table-dora">
+  return <div className={`table-dora${indicatorOnly ? ' table-dora--counted' : ''}`}>
     <span className="table-dora__caption"><span>表示牌</span>
       {actual && <small className="table-dora__derived table-dora__derived--landscape">{doraText}</small>}
     </span>
@@ -257,10 +264,10 @@ function DoraDisplay({ view }: { view: MatchView }) {
       })}
     </div>
     {actual && <small className="table-dora__derived table-dora__derived--portrait">{doraText}</small>}
-    <div className="dora-counters">
+    {!indicatorOnly && <div className="dora-counters">
       <span><i aria-hidden="true" /> <b>{view.honba}</b>本場</span>
       <span><i aria-hidden="true" /> 供託<b>{view.sticks}</b></span>
-    </div>
+    </div>}
   </div>;
 }
 
@@ -456,12 +463,12 @@ function ResultDialog({ view, busy, notice, onNext, onHome, review, canUndo, onU
 
 export default function GameScreen(props: GameScreenProps) {
   const { view, levels, hasResume, busy, notice, onStart, onResume, onAction, onNext, onHome, onLevels, onPause, canUndo, onUndo,
-    practice, rehearsal, reference, onPracticeExit, onReviewRetry, focusReview, findLastRehearsal, review, assistanceScope } = props;
+    practice, rehearsal, reference, onPracticeExit, onReviewRetry, focusReview, findLastRehearsal, review, assistanceScope, efficiency } = props;
   const [readings, setReadings] = useState(initialReadings);
   const [menu, setMenu] = useState(false);
   const [guide, setGuide] = useState(false);
   const [selection, setSelection] = useState<{ decision: string; action?: string; riichi: boolean } | null>(null);
-  const [helpTiming, setHelpTiming] = useState<HelpTiming>(() => rehearsal ? 'manual' : initialHelpTiming());
+  const [helpTiming, setHelpTiming] = useState<HelpTiming>(() => efficiency ? 'off' : rehearsal ? 'manual' : initialHelpTiming());
   const [preview, setPreview] = useState<{ decision: string; actionId: string } | null>(null);
   const [estimateFocus, setEstimateFocus] = useState<{ decision: string; actionId: string } | null>(null);
   const [coach, setCoach] = useState<{ decision: string; mode: PanelMode } | null>(null);
@@ -596,11 +603,12 @@ export default function GameScreen(props: GameScreenProps) {
     setMarks(null);
   };
 
-  const turnText = !view ? '' : practice ? decision ? rehearsal ? 'この一打を解き直す' : '練習・南家9巡目' : '練習終了' : !playing ? '局終了' :
+  const turnText = !view ? '' : efficiency ? efficiency.title : practice ? decision ? rehearsal ? 'この一打を解き直す' : '練習・南家9巡目' : '練習終了' : !playing ? '局終了' :
     decision?.offered ? '鳴き・和了の選択' : decision ? 'あなたの手番' :
     view.player === view.human ? '対局進行中' : `${NAMES[relative(view.player, view.human)]}の手番`;
   return <main className="table-stage" aria-label="麻雀検討卓">
     <section className="mahjong-board" aria-label="麻雀卓" data-decision-id={decision?.id} data-idle={view ? undefined : ''}
+      data-efficiency-drill={efficiency ? efficiency.index + 1 : undefined}
       data-readings={readings ? '' : undefined}
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
@@ -613,28 +621,28 @@ export default function GameScreen(props: GameScreenProps) {
       }}>
       <div className="felt-texture" aria-hidden="true" />
       <div className="table-centre">
-        <strong className="table-round">{view ? roundLabel(view) : '四人東風'}</strong>
+        <strong className="table-round">{efficiency ? `牌効率 ${efficiency.index + 1}/${efficiency.total}` : view ? roundLabel(view) : '四人東風'}</strong>
         {view && <>
-          <div className="table-counters">
+          {!efficiency && <div className="table-counters">
             <span className="table-honba"><strong>{view.honba}</strong> 本場</span>
             <span className="table-sticks">供託 <strong>{view.sticks}</strong></span>
             <span className="table-wall-count">残り <strong>{view.remaining}</strong></span>
-          </div>
-          <span className={`table-turn${decision ? ' is-human' : ''}`} role="status">{turnText}</span>
+          </div>}
+          <span className={`table-turn${decision ? ' is-human' : ''}`} role="status" title={efficiency?.focus}>{turnText}</span>
         </>}
       </div>
       {!view && <EmptyTable />}
       {view && <>
-        <DoraDisplay view={view} />
+        {(!efficiency || view.dora.length > 0) && <DoraDisplay view={view} indicatorOnly={!!efficiency} />}
         {playing && <button type="button" className="table-gear" aria-label="対局メニュー" title="対局メニュー" onClick={() => toggleMenu(true)}><Gear /></button>}
         {playing && !practice && canUndo && <button type="button" className="table-undo" disabled={busy}
           title="直前の打牌を取り消す" onClick={undo}>待った</button>}
-        <div className="table-scoreboard" role="group" aria-label="四家の点棒">
+        {!efficiency && <div className="table-scoreboard" role="group" aria-label="四家の点棒">
           {view.players.map(player => <SeatScore key={player.seat} player={player} position={relative(player.seat, view.human)}
             active={player.seat === view.player && !!playing} coached={coached?.seat === player.seat} />)}
-        </div>
+        </div>}
         {view.players.map(player => <SeatTiles key={player.seat} player={player} position={relative(player.seat, view.human)}
-          offered={decision?.offered} coached={coached?.riverIds ?? []} />)}
+          offered={decision?.offered} coached={coached?.riverIds ?? []} showConcealed={!efficiency} />)}
         <Hand tiles={view.hand} actions={pendingCall ? [] : actions} kind={riichi ? 'riichi' : 'discard'}
           disabled={!decision || busy || !!pendingCall} onPick={commit} badges={cue?.badges}
           metrics={cue && Object.keys(cue.tiles).length ? cue.tiles : undefined} showAdvice={helpTiming === 'live'} readings={readings}
@@ -670,6 +678,8 @@ export default function GameScreen(props: GameScreenProps) {
         <button type="button" className={hasResume ? 'dialog-secondary' : 'dialog-primary'}
           onClick={onStart} disabled={busy} data-dialog-focus={!hasResume ? '' : undefined}>四人東風を始める</button>
       </div>
+      <button type="button" className="dialog-secondary efficiency-start" disabled={busy}
+        onClick={() => { window.location.hash = 'efficiency'; }}>牌効率を練習</button>
       <details className="dialog-options">
         <summary>対局設定</summary>
         <MatchSettings levels={levels} busy={busy} onLevels={onLevels} />
@@ -681,12 +691,12 @@ export default function GameScreen(props: GameScreenProps) {
       {notice && <p className="dialog-status" role="status">{notice}</p>}
       {!practice && <MatchSettings levels={levels} busy={busy} onLevels={onLevels} inMatch />}
       <ReadingSetting value={readings} onChange={changeReadings} />
-      <HelpTimingSetting value={helpTiming} onChange={changeHelpTiming} />
-      <div className="dialog-actions">
+      {!efficiency && <HelpTimingSetting value={helpTiming} onChange={changeHelpTiming} />}
+      {!efficiency && <div className="dialog-actions">
         <button type="button" className="dialog-primary" onClick={() => setGuide(true)}>役・役牌一覧</button>
         <button type="button" className="dialog-secondary" onClick={suspend}>{practice ? '練習をやり直す' : '対局を中断'}</button>
-      </div>
-      {onPracticeExit ? <button type="button" className="dialog-secondary" onClick={onPracticeExit}>元の振り返りに戻る</button> :
+      </div>}
+      {onPracticeExit ? <button type="button" className="dialog-secondary" onClick={onPracticeExit}>{efficiency ? '対局選択へ' : '元の振り返りに戻る'}</button> :
         practice && <a className="dialog-credit" href="#">対局へ戻る</a>}
       <a className="dialog-credit" href={`${import.meta.env.BASE_URL}third-party-notices.txt`} target="_blank" rel="noreferrer">素材・ライセンス</a>
     </TableDialog>}
@@ -695,7 +705,20 @@ export default function GameScreen(props: GameScreenProps) {
     {view && !playing && <ResultDialog key={view.phase} view={view} busy={busy} notice={notice} onNext={onNext}
       onHome={suspend} review={review} canUndo={canUndo} onUndo={undo} onReviewRetry={onReviewRetry}
       focusReview={focusReview} findLastRehearsal={findLastRehearsal} />}
-    {practice && view && !decision && <TableDialog kind="result" title={rehearsal ? '解き直しの結果' : '練習結果'}
+    {efficiency?.feedback && <TableDialog kind="result" title={efficiency.title}
+      eyebrow={`牌効率 ${efficiency.index + 1}/${efficiency.total}`} footer={<>
+        <button type="button" className="dialog-secondary" onClick={onPracticeExit}>対局選択へ</button>
+        <button type="button" className="dialog-secondary" onClick={onStart}>もう一度</button>
+        <button type="button" className="dialog-primary" onClick={onNext} data-dialog-focus>
+          {efficiency.index + 1 < efficiency.total ? '次の問題へ' : '最初から練習'}
+        </button>
+      </>}>
+      <EfficiencyPracticeResult feedback={efficiency.feedback} />
+      {efficiency.index + 1 === efficiency.total && <p className="efficiency-completion" data-testid="efficiency-completion">
+        初回に効率のよい打牌を選べた問題 <b>{efficiency.firstCorrect}/{efficiency.total}</b>
+      </p>}
+    </TableDialog>}
+    {practice && !efficiency && view && !decision && <TableDialog kind="result" title={rehearsal ? '解き直しの結果' : '練習結果'}
       eyebrow={rehearsal ? `${roundLabel(view)}・一打の練習` : '固定局面'}>
       {review && <><BeginnerReview items={review} reference={reference} /><ReviewEstimates items={review} /></>}
       <div className="dialog-actions">

@@ -1,0 +1,41 @@
+.efficiency-start {
+  display: block;
+  width: 100%;
+  margin-block-start: .58rem;
+  border-color: #87d2bb;
+  color: #d5fff0;
+  background: #174438;
+}
+
+.efficiency-start:hover:not(:disabled) { background: #24584b; }
+
+.mahjong-board[data-efficiency-drill] .table-centre {
+  justify-content: center;
+  text-align: center;
+}
+
+.mahjong-board[data-efficiency-drill] .table-turn {
+  max-inline-size: 100%;
+  padding-inline: .25em;
+  white-space: normal;
+}
+
+.mahjong-board[data-efficiency-drill] .table-dora--counted {
+  height: auto;
+  grid-template-rows: auto;
+}
+
+.efficiency-completion {
+  margin: .85rem 0 0;
+  padding: .58rem .65rem;
+  border: 1px solid #96d2c45e;
+  border-radius: .4rem;
+  background: #173944;
+  font-size: .88rem;
+}
+
+.efficiency-completion b {
+  color: #bdf4cc;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

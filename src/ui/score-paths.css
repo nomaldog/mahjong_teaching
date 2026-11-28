@@ -1,0 +1,30 @@
+.score-paths ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .3em;
+  padding: 0;
+  margin: .2em 0;
+  list-style: none;
+}
+
+.score-paths li {
+  min-width: 0;
+  padding: .42em;
+  border: var(--coach-line, 1px) solid #9cbccc53;
+  border-radius: .35em;
+  background: #1a3c4b;
+  color: #e3f4f5;
+  font-size: .86em;
+}
+
+.score-paths__target {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .15em .28em;
+  margin-block: .25em;
+}
+
+.mahjong-board .score-paths__target .mj-tile { --tile-w: 1.3em; }
+.score-paths__points { color: #ffe5a5; font-size: 1.12em; white-space: nowrap; }
+.score-paths p { margin: .18em 0 0; }

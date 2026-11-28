@@ -113,11 +113,12 @@ function SafetyCell({ risk, slot }: { risk: RiskEvidence | undefined; slot: Slot
   </td>;
 }
 
-export function DiscardPair({ facts, tiles, candidates, suggested, renderEstimate }: {
+export function DiscardPair({ facts, tiles, candidates, suggested, renderScorePaths, renderEstimate }: {
   facts: DecisionFacts;
   tiles: Tile[];
   candidates: CoachDiscard[];
   suggested: CoachDiscard[];
+  renderScorePaths?: (choices: readonly [CoachDiscard, CoachDiscard]) => ReactNode;
   renderEstimate?: (ids: PinnedPair) => ReactNode;
 }) {
   const heading = useId();
@@ -125,6 +126,8 @@ export function DiscardPair({ facts, tiles, candidates, suggested, renderEstimat
   const estimateId = useId();
   const [pins, setPins] = useState<Partial<Record<Slot, string>>>({});
   const [showEstimate, setShowEstimate] = useState(false);
+  const [showScorePaths, setShowScorePaths] = useState(false);
+  const scoresId = useId();
   const [showSafety, setShowSafety] = useState(false);
   const choices: CompareChoice[] = candidates.flatMap(candidate => {
     const index = tiles.findIndex(tile => tile.id === candidate.action.tileId);
@@ -148,12 +151,17 @@ export function DiscardPair({ facts, tiles, candidates, suggested, renderEstimat
       <CandidateSlot slot="B" choice={b} other={a} choices={choices} facts={facts} onChange={id => pin('B', id)} />
     </div>
     {facts.ownDora.total > 0 && <p className="decision-context__note">ドラは和了時の加点です。ドラだけでは和了できません。</p>}
-    <div className="decision-pair__tools">
+    <div className={`decision-pair__tools${renderScorePaths ? ' decision-pair__tools--with-points' : ''}`}>
+      {renderScorePaths && <button type="button" aria-controls={scoresId} aria-expanded={showScorePaths}
+        onClick={() => setShowScorePaths(value => !value)}>打点の道</button>}
       <button type="button" aria-controls={safetyId} aria-expanded={showSafety}
         onClick={() => setShowSafety(value => !value)}>相手別の守備根拠</button>
       {renderEstimate && <button type="button" aria-controls={estimateId} aria-expanded={showEstimate}
         onClick={() => setShowEstimate(value => !value)}>この二候補だけを試算</button>}
     </div>
+    {renderScorePaths && <div id={scoresId} hidden={!showScorePaths}>
+      {showScorePaths && renderScorePaths([a.candidate, b.candidate])}
+    </div>}
     {renderEstimate && <div id={estimateId} hidden={!showEstimate}>
       {showEstimate && renderEstimate([a.candidate.action.id, b.candidate.action.id])}
     </div>}

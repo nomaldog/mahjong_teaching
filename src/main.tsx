@@ -1,6 +1,7 @@
 import { StrictMode, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import EfficiencyPractice from './EfficiencyPractice';
 import PracticeMatch from './PracticeMatch';
 
 function subscribeHash(change: () => void) {
@@ -9,8 +10,9 @@ function subscribeHash(change: () => void) {
 }
 
 function Root() {
-  const practice = useSyncExternalStore(subscribeHash, () => window.location.hash === '#practice');
-  return practice ? <PracticeMatch /> : <App />;
+  const mode = useSyncExternalStore(subscribeHash, () => window.location.hash);
+  if (mode === '#efficiency') return <EfficiencyPractice />;
+  return mode === '#practice' ? <PracticeMatch /> : <App />;
 }
 
 const root = document.getElementById('root');

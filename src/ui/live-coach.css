@@ -397,3 +397,10 @@
   .live-hand-tag { border: 1px solid ButtonText; }
   .live-coach__track > span { background: Highlight; }
 }
+
+@media (orientation: portrait) and (max-width: 350px) {
+  /* The playable hand keeps its own numbers. Don't paint a second copy of
+     that advice over the public river once the fourth row reaches the rail. */
+  .mahjong-board:has(.table-river--self .river-tile:nth-child(19))
+    .live-coach:is([data-live-context="discard"], [data-live-context="riichi"]) { display: none; }
+}

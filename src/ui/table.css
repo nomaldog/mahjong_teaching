@@ -16,6 +16,10 @@
   --river-w: clamp(17px, min(2.75vw, 4.25dvh), 36px);
   --river-step: calc(var(--river-w) * 1.32);
   --river-gap: clamp(1px, 0.2vw, 3px);
+  --river-turn-allowance: calc((var(--river-step) - var(--river-w)) / 2);
+  --river-col-gap: max(var(--river-gap), calc(var(--river-turn-allowance) + var(--river-gap) / 2));
+  --river-grid-width: calc(var(--river-w) * 6 + var(--river-col-gap) * 5);
+  --river-footprint: calc(var(--river-grid-width) + var(--river-turn-allowance) * 2);
   --river-distance: clamp(9px, 1.4dvh, 15px);
   --back-w: clamp(12px, min(2vw, 2.95dvh), 24px);
   --back-gap: clamp(1px, 0.19vw, 3px);
@@ -331,9 +335,11 @@
   z-index: 4;
   display: grid;
   width: max-content;
+  /* Only one declaration per river. Each gap accommodates its extra half
+     width without moving earlier tiles or spreading every slot to a square. */
   grid-template-columns: repeat(6, var(--river-w));
   grid-auto-rows: var(--river-step);
-  gap: var(--river-gap);
+  gap: var(--river-gap) var(--river-col-gap);
 }
 
 .table-river--self {
@@ -355,12 +361,12 @@
 }
 
 .table-river--right {
-  left: calc(50% + var(--centre-w) / 2 + var(--river-distance));
+  left: calc(50% + max(var(--centre-w), var(--river-footprint)) / 2 + var(--river-distance));
   transform: translateX(-50%) rotate(-90deg);
 }
 
 .table-river--left {
-  left: calc(50% - var(--centre-w) / 2 - var(--river-distance));
+  left: calc(50% - max(var(--centre-w), var(--river-footprint)) / 2 - var(--river-distance));
   transform: translateX(-50%) rotate(90deg);
 }
 
@@ -374,6 +380,7 @@
 
 .river-tile .mj-tile {
   --tile-w: var(--river-w);
+  height: var(--river-step);
 }
 
 .river-tile--latest .mj-tile {
@@ -387,10 +394,8 @@
   box-shadow: 0 0 8px #f6d17c7d;
 }
 
-.river-tile--declaration .mj-tile,
-.river-tile--declaration .mj-tile--sideways {
-  /* Reduce the rotated face only enough to leave neighboring faces readable. */
-  transform: rotate(90deg) scale(0.86);
+.river-tile--declaration .mj-tile {
+  transform: rotate(90deg);
 }
 
 .opponent-hand {
@@ -430,7 +435,8 @@
 }
 
 .melds {
-  --meld-w: clamp(13px, min(2.65vw, 4.2dvh), 33px);
+  --meld-w: min(var(--river-w), 20px);
+  --meld-height: calc(var(--meld-w) * 1.32);
   position: absolute;
   z-index: 6;
   gap: 4px;
@@ -438,14 +444,15 @@
 
 .meld .mj-tile {
   --tile-w: var(--meld-w);
+  height: var(--meld-height);
 }
 
 .meld .mj-tile--sideways {
-  transform: rotate(90deg) scale(0.85);
+  /* Reserve the rotated face's extra inline extent in the flex group. */
+  margin-inline: calc((var(--meld-height) - var(--meld-w)) / 2);
 }
 
 .melds--self {
-  --meld-w: clamp(12px, 3.8vw, 17px);
   right: var(--edge-right);
   bottom: calc(env(safe-area-inset-bottom) + 3px);
 }
@@ -1066,8 +1073,8 @@
   font-weight: 850;
 }
 
-.own-result-score[data-direction="plus"] { --result-accent: #aaf4cc; }
-.own-result-score[data-direction="minus"] { --result-accent: #ffbeb8; }
+.own-result-score[data-direction="plus"] { --result-accent: var(--tone-green); }
+.own-result-score[data-direction="minus"] { --result-accent: var(--tone-red); }
 .own-result-score[data-strength="subtle"] { --result-pulse: .10; }
 .own-result-score[data-strength="medium"] { --result-pulse: .22; }
 .own-result-score[data-strength="strong"] { --result-pulse: .38; }
@@ -1144,11 +1151,11 @@
 }
 
 .dialog-score-row :is(.is-plus, .score-plus) {
-  color: #abeed4;
+  color: var(--tone-green);
 }
 
 .dialog-score-row :is(.is-minus, .score-minus) {
-  color: #ffb1b8;
+  color: var(--tone-red);
 }
 
 @media (max-width: 700px) and (orientation: portrait) {
@@ -1156,7 +1163,7 @@
     --centre-y: 43%;
     --centre-w: clamp(114px, 31vw, 140px);
     --centre-h: clamp(65px, 12dvh, 85px);
-    --river-w: clamp(13px, min(5vw, 3.6dvh), 24px);
+    --river-w: clamp(13px, min(4.45vw, 3.6dvh), 24px);
     --river-distance: 6px;
     --back-w: clamp(9px, 2.95vw, 16px);
     --hand-w: max(24px, min(43px, calc((100vw - 23px - env(safe-area-inset-left) - env(safe-area-inset-right)) / 14)));
@@ -1222,7 +1229,6 @@
   }
 
   .melds {
-    --meld-w: clamp(12px, 3.8vw, 19px);
     gap: 3px;
   }
 

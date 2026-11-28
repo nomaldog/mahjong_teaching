@@ -10,6 +10,7 @@ import { estimatePosition } from '../estimate/position';
 import type { EstimatePosition } from '../estimate/types';
 import DecisionContext, { DiscardPair } from './DecisionContext';
 import EstimatePanel from './EstimatePanel';
+import ScorePaths from './ScorePaths';
 import TileFace, { tileName } from './Tile';
 import './coach-panel.css';
 
@@ -273,6 +274,7 @@ function DiscardComparison({ analysis, facts, tiles, position, estimate, selecte
 
   return <>
     <DiscardPair facts={facts} tiles={tiles} candidates={analysis.discards} suggested={options.result}
+      renderScorePaths={choices => <ScorePaths position={position} choices={choices} />}
       renderEstimate={ids => <EstimatePanel position={position} analysis={analysis} forcedActionIds={ids} />} />
     {estimate}
     <div className={`coach-candidates${showAll ? ' coach-candidates--all' : ''}`} id={expanded}

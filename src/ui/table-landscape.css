@@ -26,9 +26,10 @@
     --hand-select-lift: calc(var(--table-u) * -13);
     --hand-hover-lift: calc(var(--table-u) * -6);
     --back-w: calc(var(--table-u) * 49);
+    --back-height: calc(var(--table-u) * 66);
     --back-gap: var(--table-u);
-    --river-w: calc(var(--table-u) * 56);
-    --river-step: calc(var(--table-u) * 72);
+    --river-w: calc(var(--table-u) * 37);
+    --river-step: calc(var(--table-u) * 46);
     --river-gap: calc(var(--table-u) * 2);
     --river-distance: calc(var(--table-u) * 12);
     --action-bottom: calc(var(--hand-bottom) + var(--hand-stack-height) + var(--table-u) * 20);
@@ -191,24 +192,12 @@
 
   .table-river--self,
   .table-river--across {
-    /* Fit the normal four rows between the score display and the action
-       area. An extra row is compact but never resizes earlier discards. */
-    --river-w: calc(var(--table-u) * 37);
-    --river-step: calc(var(--table-u) * 46);
     left: var(--centre-x);
-    grid-template-rows: repeat(4, var(--river-step));
-    grid-auto-rows: calc(var(--table-u) * 31);
-  }
-
-  :is(.table-river--self, .table-river--across) .river-tile:nth-child(n + 25) {
-    --river-w: calc(var(--table-u) * 24);
-    --river-step: calc(var(--table-u) * 31);
-    justify-self: center;
   }
 
   .table-river--self .river-tile:nth-child(n + 25) {
-    /* Leave the confirmation lane clear in unusually long rivers. */
-    transform: translate(calc(var(--table-u) * -248), calc(var(--table-u) * -36));
+    /* Move the overflow aside, keeping it the same size as every other face. */
+    transform: translate(calc(-1 * var(--river-footprint) - var(--river-gap) * 2), calc(-1 * var(--river-step) - var(--river-gap)));
   }
 
   .table-river--left {
@@ -220,12 +209,8 @@
     left: calc(var(--centre-x) + var(--table-u) * 240);
   }
 
-  .table-river .mj-tile {
-    height: var(--river-step);
-  }
-
   .opponent-hand .mj-tile {
-    height: calc(var(--table-u) * 66);
+    height: var(--back-height);
   }
 
   .opponent-hand--across {
@@ -234,34 +219,22 @@
   }
 
   .opponent-hand--left {
-    --back-w: calc(var(--table-u) * 43);
     top: calc(var(--top-inset) + var(--table-u) * 388);
-    left: calc(var(--left-inset) + var(--table-u) * 289);
-    transform: translateX(-50%) rotate(-79deg);
+    left: calc(var(--left-inset) + var(--table-u) * 330);
   }
 
   .opponent-hand--right {
-    --back-w: calc(var(--table-u) * 47);
     top: calc(var(--top-inset) + var(--table-u) * 543);
     left: calc(var(--left-inset) + var(--table-u) * 1680);
-    transform: translateX(-50%) rotate(79deg);
-  }
-
-  .opponent-hand--left .mj-tile {
-    height: calc(var(--table-u) * 46);
-  }
-
-  .opponent-hand--right .mj-tile {
-    height: calc(var(--table-u) * 51);
   }
 
   .melds {
-    --meld-w: calc(var(--table-u) * 52);
+    --meld-w: calc(var(--table-u) * 27);
+    --meld-height: calc(var(--table-u) * 35);
     gap: calc(var(--table-u) * 5);
   }
 
   .melds--self {
-    --meld-w: calc(var(--table-u) * 25);
     right: calc(var(--right-inset) + var(--table-u) * 72);
     bottom: calc(var(--bottom-inset) + var(--table-u) * 4);
   }
@@ -362,7 +335,6 @@
     border: calc(var(--table-u) * 1) solid #aebebc;
     border-radius: calc(var(--table-u) * 3);
     background: #eef3ee;
-    transform: rotate(52deg);
   }
 
   .dora-counters i::after {
@@ -564,5 +536,16 @@
 
 @media (orientation: landscape) and (min-width: 550px) and (max-height: 480px) {
   /* Reserve a predictable rail for the three-row live advice, regardless of fonts. */
+  .mahjong-board {
+    --back-w: calc(var(--table-u) * 44);
+    --back-height: calc(var(--table-u) * 60);
+  }
+
+  .opponent-hand--left { top: calc(var(--top-inset) + var(--table-u) * 317); }
   .table-river--left { top: calc(var(--centre-y) - var(--table-u) * 26); }
+
+  .table-river--self .river-tile:nth-child(n + 25) {
+    /* On short boards this corner is above the live rail and beside row one. */
+    transform: translate(calc(-1 * var(--river-footprint) - var(--river-gap) * 2), calc(-4 * (var(--river-step) + var(--river-gap))));
+  }
 }

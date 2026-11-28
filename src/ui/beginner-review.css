@@ -20,8 +20,8 @@
 
 .beginner-review__heading h2 { margin: 0; font-size: 1.04rem; }
 .beginner-review__heading span, .beginner-review__note { color: #b6d2d7; font-size: .78rem; }
-.beginner-review--good { --lesson-accent: #a9edca; border-color: #75cfa78f; }
-.beginner-review--improve { --lesson-accent: #ffd2a3; border-color: #f0c26f9c; }
+.beginner-review--good { --lesson-accent: var(--tone-green); border-color: #75cfa78f; }
+.beginner-review--improve { --lesson-accent: var(--tone-red); border-color: #eaaaac9c; }
 .beginner-review--tradeoff { --lesson-accent: #9edce4; border-color: #84c6c6a8; }
 .beginner-review[data-review-emphasis="medium"] {
   box-shadow: inset 3px 0 color-mix(in srgb, var(--lesson-accent) 60%, transparent);

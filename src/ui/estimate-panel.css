@@ -81,13 +81,13 @@
 }
 
 .estimate-panel [data-point-direction="plus"] {
-  --estimate-point-ink: #b4f6d1;
-  --estimate-point-accent: #69e3ad;
+  --estimate-point-ink: var(--tone-green);
+  --estimate-point-accent: var(--tone-green-edge);
 }
 
 .estimate-panel [data-point-direction="minus"] {
-  --estimate-point-ink: #ffc4ce;
-  --estimate-point-accent: #f28fa5;
+  --estimate-point-ink: var(--tone-red);
+  --estimate-point-accent: var(--tone-red-edge);
 }
 
 .estimate-balance { --estimate-card-base: #173e4e; }
