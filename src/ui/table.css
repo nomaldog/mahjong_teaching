@@ -92,6 +92,15 @@
   --tile-w: clamp(19px, min(3.25vw, 4.5dvh), 40px);
 }
 
+.table-scoreboard {
+  display: contents;
+}
+
+.table-dora .dora-slot--empty,
+.table-dora .dora-counters {
+  display: none;
+}
+
 .table-gear {
   position: absolute;
   z-index: 12;
@@ -1056,63 +1065,6 @@
 
   .mahjong-board:has(.human-hand .hand-tile:nth-child(8)) .melds--self {
     bottom: calc(var(--hand-bottom) + 2 * var(--hand-height) + 8px);
-  }
-}
-
-@media (max-height: 485px) and (orientation: landscape) {
-  .mahjong-board {
-    --centre-y: 41.5%;
-    --centre-w: clamp(105px, 17vw, 144px);
-    --centre-h: clamp(51px, 15.6dvh, 70px);
-    --river-w: clamp(12px, min(3.2vw, 4.6dvh), 23px);
-    --back-w: clamp(9px, 2.56dvh, 13px);
-    --hand-w: clamp(25px, min(5.45vw, 13dvh), 57px);
-    --hand-bottom: max(7px, env(safe-area-inset-bottom));
-    --edge-top: max(5px, env(safe-area-inset-top));
-    --river-distance: 5px;
-    --action-bottom: calc(var(--hand-bottom) + var(--hand-height) + 15px);
-  }
-
-  .table-round {
-    font-size: 19px;
-  }
-
-  .table-centre {
-    padding: 4px;
-    gap: 3px;
-  }
-
-  .table-seat {
-    padding: 3px 6px;
-  }
-
-  .table-seat--across {
-    top: var(--edge-top);
-    left: calc(50% + var(--back-w) * 7.7 + 15px);
-    transform: none;
-  }
-
-  .opponent-hand--left,
-  .opponent-hand--right {
-    top: 48%;
-  }
-
-  .melds--across {
-    top: calc(var(--edge-top) + 42px);
-    right: var(--edge-right);
-  }
-
-  .seat-wind {
-    width: 23px;
-    height: 23px;
-  }
-
-  .seat-reading b {
-    font-size: clamp(16px, 2.15vw, 22px);
-  }
-
-  .table-dialog {
-    border-radius: 12px;
   }
 }
 

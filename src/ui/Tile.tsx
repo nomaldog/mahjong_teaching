@@ -160,7 +160,7 @@ export default function TileFace({ tile, code, concealed, sideways, className = 
           <path d="M20 16 27 26 20 36 13 26Z" fill="#b5ecf4" opacity=".24" />
         </svg>
       ) : (
-        <svg viewBox="0 0 40 52" aria-hidden="true" focusable="false">
+        <svg viewBox="0 0 40 52" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <TileGlyph code={finalCode} />
         </svg>
       )}

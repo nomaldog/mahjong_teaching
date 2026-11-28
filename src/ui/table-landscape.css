@@ -1,0 +1,492 @@
+/* Coordinates of the landscape game area, excluding the reference window chrome.
+   One unit fits inside the safe viewport. Do not independently cap sizes: doing so
+   shrinks cards and scoreboards relative to the table on a high-resolution screen. */
+@media (orientation: landscape) {
+  .mahjong-board {
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --room-w: calc(100vw - var(--safe-left) - var(--safe-right));
+    --room-h: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+    --table-u: min(calc(var(--room-w) / 1920), calc(var(--room-h) / 1080));
+    --left-inset: calc(var(--safe-left) + (var(--room-w) - var(--table-u) * 1920) / 2);
+    --right-inset: calc(var(--safe-right) + (var(--room-w) - var(--table-u) * 1920) / 2);
+    --top-inset: calc(var(--safe-top) + (var(--room-h) - var(--table-u) * 1080) / 2);
+    --bottom-inset: calc(var(--safe-bottom) + (var(--room-h) - var(--table-u) * 1080) / 2);
+    --centre-x: calc(var(--left-inset) + var(--table-u) * 960);
+    --centre-y: calc(var(--top-inset) + var(--table-u) * 461);
+    --centre-w: calc(var(--table-u) * 348);
+    --centre-h: calc(var(--table-u) * 248);
+    --hand-w: calc(var(--table-u) * 104);
+    --hand-height: calc(var(--table-u) * 154);
+    --hand-bottom: calc(var(--bottom-inset) + var(--table-u) * 12);
+    --back-w: calc(var(--table-u) * 49);
+    --river-w: calc(var(--table-u) * 74);
+    --river-step: calc(var(--table-u) * 96);
+    --river-gap: calc(var(--table-u) * 2);
+    --river-distance: calc(var(--table-u) * 12);
+    --action-bottom: calc(var(--bottom-inset) + var(--table-u) * 194);
+    min-height: 0;
+  }
+
+  .mahjong-board .mj-tile {
+    border-width: calc(var(--table-u) * 2);
+    border-bottom-width: calc(var(--tile-w) * .115);
+    border-radius: calc(var(--tile-w) * .085);
+    box-shadow: 0 calc(var(--table-u) * 3) calc(var(--table-u) * 5) #0310169c;
+  }
+
+  .human-hand {
+    left: calc(var(--left-inset) + var(--table-u) * 940);
+    gap: calc(var(--table-u) * 1.5);
+  }
+
+  .hand-tile,
+  .human-hand .mj-tile {
+    height: var(--hand-height);
+  }
+
+  .hand-tile.is-drawn {
+    margin-left: calc(var(--table-u) * 16);
+  }
+
+  .hand-tile.is-selected {
+    transform: translateY(calc(var(--table-u) * -13));
+  }
+
+  .hand-tile.is-selected .mj-tile {
+    box-shadow: 0 0 0 calc(var(--table-u) * 3) #f6d17c, 0 0 calc(var(--table-u) * 14) #f6d17c8a;
+  }
+
+  .hand-tile :is(.drawn-label, .selected-pin) {
+    bottom: calc(100% + var(--table-u) * 6);
+    font-size: calc(var(--table-u) * 17);
+  }
+
+  .table-centre,
+  .table-scoreboard {
+    position: absolute;
+    top: var(--centre-y);
+    left: var(--centre-x);
+    width: var(--centre-w);
+    height: var(--centre-h);
+    min-height: 0;
+    transform: translate(-50%, -50%);
+  }
+
+  .table-centre {
+    gap: calc(var(--table-u) * 8);
+    padding: calc(var(--table-u) * 40) calc(var(--table-u) * 50);
+    border-width: calc(var(--table-u) * 3);
+    border-radius: calc(var(--table-u) * 25);
+    background:
+      radial-gradient(ellipse at 46% 40%, #152c33, #0b202b 82%),
+      #0b202b;
+    box-shadow:
+      0 calc(var(--table-u) * 5) calc(var(--table-u) * 20) #04141c80,
+      inset 0 0 0 calc(var(--table-u) * 8) #284a55,
+      inset 0 0 0 calc(var(--table-u) * 11) #69a4ab4d;
+  }
+
+  .table-round {
+    font-size: calc(var(--table-u) * 38);
+  }
+
+  .table-counters {
+    gap: calc(var(--table-u) * 10);
+    font-size: calc(var(--table-u) * 27);
+    font-weight: 750;
+  }
+
+  .table-counters > span {
+    gap: calc(var(--table-u) * 8);
+  }
+
+  .table-counters :is(.table-honba, .table-sticks) {
+    display: none;
+  }
+
+  .table-turn {
+    font-size: calc(var(--table-u) * 18);
+  }
+
+  .table-scoreboard {
+    display: block;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .table-scoreboard .table-seat {
+    /* The four indicators belong to the same sized instrument as the round readout. */
+    gap: calc(var(--table-u) * 7);
+    padding: calc(var(--table-u) * 2) calc(var(--table-u) * 9);
+    border-width: calc(var(--table-u) * 1.5);
+    border-radius: calc(var(--table-u) * 9);
+    background: #142c38;
+    box-shadow: none;
+  }
+
+  .table-scoreboard .table-seat.is-human {
+    background: #263a37;
+  }
+
+  .table-scoreboard .table-seat.is-active {
+    border-color: #9de3db;
+    box-shadow: 0 0 0 calc(var(--table-u) * 2) #82e7d63b;
+  }
+
+  .table-scoreboard .table-seat.is-active.is-human {
+    border-color: #efd584;
+    box-shadow: 0 0 0 calc(var(--table-u) * 2) #f6d17c45;
+  }
+
+  .table-scoreboard .table-seat--across {
+    top: calc(var(--table-u) * 13);
+    left: 50%;
+    transform: translateX(-50%) rotate(180deg);
+  }
+
+  .table-scoreboard .table-seat--self {
+    bottom: calc(var(--table-u) * 13);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .table-scoreboard :is(.table-seat--left, .table-seat--right) {
+    top: 50%;
+    right: auto;
+  }
+
+  .table-scoreboard .table-seat--left {
+    left: calc(var(--table-u) * 31);
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+
+  .table-scoreboard .table-seat--right {
+    left: calc(100% - var(--table-u) * 31);
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
+
+  .table-scoreboard .seat-wind {
+    width: calc(var(--table-u) * 33);
+    height: calc(var(--table-u) * 30);
+    border-radius: calc(var(--table-u) * 5);
+    font-size: calc(var(--table-u) * 23);
+  }
+
+  .table-scoreboard .seat-reading b {
+    font-size: calc(var(--table-u) * 28);
+  }
+
+  .table-scoreboard .seat-name {
+    display: none;
+  }
+
+  .table-scoreboard .seat-riichi {
+    top: auto;
+    bottom: calc(100% + var(--table-u) * 3);
+    left: 0;
+    padding: calc(var(--table-u) * 2) calc(var(--table-u) * 7);
+    border-radius: calc(var(--table-u) * 4);
+    font-size: calc(var(--table-u) * 15);
+  }
+
+  .table-river--self,
+  .table-river--across {
+    left: var(--centre-x);
+  }
+
+  /* The upper wall and the lower controls leave room for two full rows. Keep
+     all later discards visible by fitting three/four rows within that space. */
+  :is(.table-river--self, .table-river--across):has(.river-tile:nth-child(13)) {
+    --river-w: calc(var(--table-u) * 51);
+    --river-step: calc(var(--table-u) * 66);
+  }
+
+  :is(.table-river--self, .table-river--across):has(.river-tile:nth-child(19)) {
+    --river-w: calc(var(--table-u) * 39);
+    --river-step: calc(var(--table-u) * 51);
+  }
+
+  .table-river--left {
+    left: calc(var(--centre-x) - var(--table-u) * 240);
+  }
+
+  .table-river--right {
+    left: calc(var(--centre-x) + var(--table-u) * 240);
+  }
+
+  :is(.table-river--left, .table-river--right):has(.river-tile:nth-child(19)) {
+    --river-w: calc(var(--table-u) * 64);
+    --river-step: calc(var(--table-u) * 82);
+  }
+
+  .table-river .mj-tile {
+    height: var(--river-step);
+  }
+
+  .opponent-hand {
+    gap: calc(var(--table-u) * 1);
+  }
+
+  .opponent-hand .mj-tile {
+    height: calc(var(--table-u) * 66);
+  }
+
+  .opponent-hand--across {
+    top: calc(var(--top-inset) + var(--table-u) * 13);
+    left: calc(var(--left-inset) + var(--table-u) * 1036);
+  }
+
+  .opponent-hand--left {
+    --back-w: calc(var(--table-u) * 43);
+    top: calc(var(--top-inset) + var(--table-u) * 388);
+    left: calc(var(--left-inset) + var(--table-u) * 289);
+    transform: translateX(-50%) rotate(-79deg);
+  }
+
+  .opponent-hand--right {
+    --back-w: calc(var(--table-u) * 47);
+    top: calc(var(--top-inset) + var(--table-u) * 543);
+    left: calc(var(--left-inset) + var(--table-u) * 1680);
+    transform: translateX(-50%) rotate(79deg);
+  }
+
+  .opponent-hand--left .mj-tile {
+    height: calc(var(--table-u) * 46);
+  }
+
+  .opponent-hand--right .mj-tile {
+    height: calc(var(--table-u) * 51);
+  }
+
+  .melds {
+    --meld-w: calc(var(--table-u) * 52);
+    gap: calc(var(--table-u) * 5);
+  }
+
+  .melds--self {
+    right: calc(var(--right-inset) + var(--table-u) * 72);
+    bottom: calc(var(--hand-bottom) + var(--table-u) * 10);
+  }
+
+  .melds--across {
+    top: calc(var(--top-inset) + var(--table-u) * 107);
+    right: calc(var(--right-inset) + var(--table-u) * 79);
+    max-width: calc(var(--table-u) * 373);
+  }
+
+  .melds--left {
+    top: calc(var(--top-inset) + var(--table-u) * 385);
+    left: calc(var(--left-inset) + var(--table-u) * 235);
+  }
+
+  .melds--right {
+    top: calc(var(--top-inset) + var(--table-u) * 543);
+    left: calc(var(--left-inset) + var(--table-u) * 1735);
+  }
+
+  .table-dora {
+    top: calc(var(--top-inset) + var(--table-u) * 80);
+    left: calc(var(--left-inset) + var(--table-u) * 18);
+    display: grid;
+    grid-template-rows: calc(var(--table-u) * 76) 1fr;
+    gap: calc(var(--table-u) * 7);
+    width: calc(var(--table-u) * 300);
+    height: calc(var(--table-u) * 156);
+    padding: calc(var(--table-u) * 10) calc(var(--table-u) * 12);
+    border: calc(var(--table-u) * 2) solid #a1c9d066;
+    border-radius: calc(var(--table-u) * 15);
+    background: #0b2332c9;
+    font-size: calc(var(--table-u) * 21);
+  }
+
+  .table-dora > span {
+    position: absolute;
+    bottom: calc(100% + var(--table-u) * 5);
+    left: calc(var(--table-u) * 10);
+  }
+
+  .table-dora > div {
+    gap: calc(var(--table-u) * 2);
+    max-width: none;
+    flex-wrap: nowrap;
+  }
+
+  .table-dora .mj-tile {
+    --tile-w: calc(var(--table-u) * 53);
+    flex-shrink: 0;
+    height: calc(var(--table-u) * 76);
+  }
+
+  .table-dora .dora-slot--empty {
+    display: inline-flex;
+    opacity: .63;
+  }
+
+  .table-dora .dora-counters {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: calc(var(--table-u) * 12);
+    padding-inline: calc(var(--table-u) * 4);
+    font-size: calc(var(--table-u) * 23);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dora-counters > span {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--table-u) * 6);
+  }
+
+  .dora-counters :is(b, strong) {
+    color: #f7fcfd;
+    font-size: 1.37em;
+    font-weight: 850;
+  }
+
+  .dora-counters i {
+    position: relative;
+    display: inline-block;
+    width: calc(var(--table-u) * 27);
+    height: calc(var(--table-u) * 8);
+    border: calc(var(--table-u) * 1) solid #aebebc;
+    border-radius: calc(var(--table-u) * 3);
+    background: #eef3ee;
+    transform: rotate(52deg);
+  }
+
+  .dora-counters i::after {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: calc(var(--table-u) * 4);
+    height: calc(var(--table-u) * 4);
+    border-radius: 50%;
+    background: #be4657;
+    content: '';
+  }
+
+  .dora-counters span:nth-child(2) i::after {
+    background: #27434c;
+  }
+
+  .table-gear {
+    top: calc(var(--top-inset) + var(--table-u) * 29);
+    right: calc(var(--right-inset) + var(--table-u) * 172);
+    width: calc(var(--table-u) * 76);
+    height: calc(var(--table-u) * 65);
+    border-width: calc(var(--table-u) * 2);
+    border-radius: calc(var(--table-u) * 14);
+  }
+
+  .table-gear svg {
+    width: calc(var(--table-u) * 38);
+    height: calc(var(--table-u) * 38);
+  }
+
+  .table-actions {
+    --chip-w: calc(var(--table-u) * 252);
+    --chip-gap: calc(var(--table-u) * 56);
+    bottom: var(--action-bottom);
+    left: var(--centre-x);
+    right: auto;
+    width: calc(var(--table-u) * 1550);
+    gap: calc(var(--table-u) * 6);
+    align-items: center;
+    justify-items: center;
+    transform: translateX(-50%);
+  }
+
+  .table-actions:has(.action-chip:nth-child(5)) {
+    --chip-w: calc(var(--table-u) * 150);
+    --chip-gap: calc(var(--table-u) * 15);
+  }
+
+  .table-action-hint {
+    position: absolute;
+    top: 50%;
+    right: calc(100% - var(--table-u) * 340);
+    transform: translateY(-50%);
+    gap: calc(var(--table-u) * 8);
+    padding: calc(var(--table-u) * 4) calc(var(--table-u) * 13);
+    border-radius: calc(var(--table-u) * 6);
+    font-size: calc(var(--table-u) * 18);
+    white-space: nowrap;
+  }
+
+  .table-actions:has(.action-chip:nth-child(5)) .table-action-hint {
+    top: auto;
+    right: auto;
+    bottom: 100%;
+    left: 0;
+    transform: none;
+  }
+
+  .table-action-hint .mj-tile,
+  .action-tiles .mj-tile {
+    --tile-w: calc(var(--table-u) * 24);
+  }
+
+  .table-action-buttons {
+    justify-content: center;
+    gap: var(--chip-gap);
+    max-height: calc(var(--table-u) * 170);
+    padding: calc(var(--table-u) * 3);
+  }
+
+  .table-actions .action-chip {
+    gap: calc(var(--table-u) * 8);
+    min-width: var(--chip-w);
+    min-height: calc(var(--table-u) * 70);
+    padding: calc(var(--table-u) * 4) calc(var(--table-u) * 18);
+    border-width: calc(var(--table-u) * 2);
+    border-radius: calc(var(--table-u) * 12);
+    font-size: calc(var(--table-u) * 37);
+  }
+
+  .table-actions .action-chip--confirm {
+    font-size: calc(var(--table-u) * 31);
+  }
+
+  .table-actions .action-chip:has(.action-tiles) {
+    font-size: calc(var(--table-u) * 29);
+  }
+
+  .table-notice {
+    top: calc(var(--top-inset) + var(--table-u) * 85);
+    left: var(--centre-x);
+    max-width: calc(var(--table-u) * 820);
+    padding: calc(var(--table-u) * 10) calc(var(--table-u) * 15);
+    font-size: calc(var(--table-u) * 20);
+  }
+}
+
+@media (orientation: landscape) and (pointer: coarse) {
+  .mahjong-board {
+    --hand-height: max(44px, calc(var(--table-u) * 154));
+    --action-bottom: calc(var(--hand-bottom) + var(--hand-height) + var(--table-u) * 28);
+  }
+
+  .table-gear,
+  .table-actions .action-chip {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .table-actions .action-chip {
+    min-width: max(44px, var(--chip-w));
+  }
+
+  .table-action-buttons {
+    max-height: max(52px, calc(var(--table-u) * 170));
+  }
+}
+
+@media (orientation: landscape) and (hover: hover) and (pointer: fine) {
+  .hand-tile:not(:disabled):not(.is-selected):hover {
+    transform: translateY(calc(var(--table-u) * -6));
+  }
+}

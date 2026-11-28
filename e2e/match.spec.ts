@@ -117,6 +117,77 @@ test('new match fills the viewport with no external controls', async ({ page, is
   await checkPlayfield(page, isMobile);
 });
 
+test('landscape table scales proportionally at matching aspect ratios', async ({ page, isMobile }, testInfo) => {
+  test.skip(isMobile, 'Landscape scaling is measured independently of the compact touch layout.');
+  const reference = { width: 1920, height: 1080 };
+  await page.setViewportSize(reference);
+  await startEast(page);
+  await enabledTiles(page).first().click();
+  await expect(page.locator('.action-chip--confirm')).toBeVisible();
+  await page.mouse.move(0, 0);
+
+  const measure = () => page.evaluate(() => {
+    const bounds = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) throw new Error(`Missing table element: ${selector}`);
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    return {
+      handTile: bounds('.hand-tile:not(.is-selected) .mj-tile'),
+      centre: bounds('.table-centre'),
+      seatScore: bounds('.table-seat--self'),
+      opponentTile: bounds('.opponent-hand--across .mj-tile'),
+      doraTile: bounds('.dora-tiles .mj-tile'),
+      menuButton: bounds('.table-gear'),
+      menuIcon: bounds('.table-gear svg'),
+      confirm: bounds('.action-chip--confirm'),
+    };
+  });
+
+  const baseline = await measure();
+  const near = (actual: number, expected: number, tolerance: number, label: string) => {
+    expect(Math.abs(actual - expected), label).toBeLessThanOrEqual(tolerance);
+  };
+  near(baseline.handTile.width, 104, 2, 'hand tile width at the reference resolution');
+  near(baseline.handTile.height, 154, 2, 'hand tile height at the reference resolution');
+  near(baseline.centre.width, 348, 8, 'centre display width at the reference resolution');
+  near(baseline.centre.height, 248, 12, 'centre display height at the reference resolution');
+  near(baseline.opponentTile.width, 49, 3, 'opponent tile width at the reference resolution');
+  near(baseline.opponentTile.height, 66, 3, 'opponent tile height at the reference resolution');
+  near(baseline.doraTile.width, 53, 3, 'dora tile width at the reference resolution');
+  near(baseline.doraTile.height, 76, 3, 'dora tile height at the reference resolution');
+  near(baseline.confirm.width, 252, 3, 'action button width at the reference resolution');
+  near(baseline.confirm.height, 70, 3, 'action button height at the reference resolution');
+
+  const verifyScale = async (
+    anchor: Awaited<ReturnType<typeof measure>>,
+    anchorWidth: number,
+    viewports: { width: number; height: number }[],
+  ) => {
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      await checkPlayfield(page, false);
+      const actual = await measure();
+      const scale = viewport.width / anchorWidth;
+      for (const element of Object.keys(actual) as (keyof typeof actual)[]) {
+        for (const property of ['x', 'y', 'width', 'height'] as const) {
+          near(actual[element][property], anchor[element][property] * scale, 2,
+            `${element} ${property} at ${viewport.width}×${viewport.height}`);
+        }
+      }
+      await page.screenshot({ path: testInfo.outputPath(`table-${viewport.width}x${viewport.height}.png`) });
+    }
+  };
+
+  await verifyScale(baseline, reference.width, [
+    { width: 960, height: 540 }, reference, { width: 2560, height: 1440 },
+  ]);
+  const wide = { width: 1280, height: 640 };
+  await page.setViewportSize(wide);
+  await verifyScale(await measure(), wide.width, [wide, { width: 2560, height: 1280 }]);
+});
+
 test('touch layout remains playable when rotated mid-selection', async ({ page, isMobile }, testInfo) => {
   test.skip(!isMobile, 'Rotation is checked in the touch project.');
   await startEast(page, true);

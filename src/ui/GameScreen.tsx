@@ -4,6 +4,7 @@ import type { Action, ActionKind, Difficulty, Levels, MatchView, PlayerView, Sea
 import TileFace, { tileName } from './Tile';
 import './game-screen.css';
 import './table.css';
+import './table-landscape.css';
 
 export interface GameScreenProps {
   view: MatchView | null;
@@ -139,20 +140,27 @@ function EmptyTable() {
   </div>;
 }
 
-function SeatDisplay({ player, position, active, offered }: {
+function SeatScore({ player, position, active }: {
   player: PlayerView;
   position: Seat;
   active: boolean;
+}) {
+  const side = DIRECTIONS[position];
+  return <div className={`table-seat table-seat--${side}${active ? ' is-active' : ''}${position === 0 ? ' is-human' : ''}`}
+    aria-label={`${NAMES[position]} ${WINDS[player.wind]}家 ${points.format(player.score)}点${player.riichi ? ' 立直' : ''}`}>
+    <span className="seat-wind">{WINDS[player.wind]}</span>
+    <span className="seat-reading"><span className="seat-name">{NAMES[position]}</span><b>{points.format(player.score)}</b></span>
+    {player.riichi && <span className="seat-riichi">立直</span>}
+  </div>;
+}
+
+function SeatTiles({ player, position, offered }: {
+  player: PlayerView;
+  position: Seat;
   offered?: Tile;
 }) {
   const side = DIRECTIONS[position];
   return <>
-    <div className={`table-seat table-seat--${side}${active ? ' is-active' : ''}${position === 0 ? ' is-human' : ''}`}
-      aria-label={`${NAMES[position]} ${WINDS[player.wind]}家 ${points.format(player.score)}点${player.riichi ? ' 立直' : ''}`}>
-      <span className="seat-wind">{WINDS[player.wind]}</span>
-      <span className="seat-reading"><span className="seat-name">{NAMES[position]}</span><b>{points.format(player.score)}</b></span>
-      {player.riichi && <span className="seat-riichi">立直</span>}
-    </div>
     {position !== 0 && <FaceDownHand player={player} position={position} />}
     <div className={`table-river table-river--${side}`} aria-label={`${NAMES[position]}の河`}
       data-testid={position === 0 ? 'human-river' : undefined}>
@@ -166,6 +174,22 @@ function SeatDisplay({ player, position, active, offered }: {
       </span>)}
     </div>}
   </>;
+}
+
+function DoraDisplay({ view }: { view: MatchView }) {
+  return <div className="table-dora">
+    <span>ドラ表示</span>
+    <div className="dora-tiles" aria-label="ドラ表示牌">
+      {Array.from({ length: 5 }, (_, index) => {
+        const tile = view.dora[index];
+        return tile ? <TileFace key={index} tile={tile} /> : <TileFace key={index} concealed decorative className="dora-slot--empty" />;
+      })}
+    </div>
+    <div className="dora-counters">
+      <span><i aria-hidden="true" /> <b>{view.honba}</b>本場</span>
+      <span><i aria-hidden="true" /> 供託<b>{view.sticks}</b></span>
+    </div>
+  </div>;
 }
 
 function Hand({ tiles, actions, selected, kind, disabled, onPick }: {
@@ -328,19 +352,23 @@ export default function GameScreen(props: GameScreenProps) {
         <strong className="table-round">{view ? roundLabel(view) : '四人東風'}</strong>
         {view && <>
           <div className="table-counters">
-            <span><strong>{view.honba}</strong> 本場</span>
-            <span>供託 <strong>{view.sticks}</strong></span>
-            <span>残り <strong>{view.remaining}</strong></span>
+            <span className="table-honba"><strong>{view.honba}</strong> 本場</span>
+            <span className="table-sticks">供託 <strong>{view.sticks}</strong></span>
+            <span className="table-wall-count">残り <strong>{view.remaining}</strong></span>
           </div>
           <span className={`table-turn${decision ? ' is-human' : ''}`} role="status">{turnText}</span>
         </>}
       </div>
       {!view && <EmptyTable />}
       {view && <>
-        <div className="table-dora"><span>ドラ表示</span><div>{view.dora.map(tile => <TileFace key={tile.id} tile={tile} />)}</div></div>
+        <DoraDisplay view={view} />
         {playing && <button type="button" className="table-gear" aria-label="対局メニュー" title="対局メニュー" onClick={() => toggleMenu(true)}><Gear /></button>}
-        {view.players.map(player => <SeatDisplay key={player.seat} player={player} position={relative(player.seat, view.human)}
-          active={player.seat === view.player && !!playing} offered={decision?.offered} />)}
+        <div className="table-scoreboard" role="group" aria-label="四家の点棒">
+          {view.players.map(player => <SeatScore key={player.seat} player={player} position={relative(player.seat, view.human)}
+            active={player.seat === view.player && !!playing} />)}
+        </div>
+        {view.players.map(player => <SeatTiles key={player.seat} player={player} position={relative(player.seat, view.human)}
+          offered={decision?.offered} />)}
         <Hand tiles={view.hand} actions={actions} selected={selected} kind={riichi ? 'riichi' : 'discard'}
           disabled={!decision || busy} onPick={pick} />
         {playing && <ContextActions view={view} selected={selected} riichi={riichi} busy={busy}
