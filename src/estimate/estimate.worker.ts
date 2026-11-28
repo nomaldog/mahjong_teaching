@@ -7,8 +7,9 @@ export type EstimateMessage =
 
 self.addEventListener('message', (event: MessageEvent<EstimateRequest>) => {
   const request = event.data;
+  const target = TARGET[request.budget];
   const result = runEstimate(request, (n, attempts) => {
-    const message: EstimateMessage = { type: 'progress', n, attempts, target: TARGET[request.budget] };
+    const message: EstimateMessage = { type: 'progress', n, attempts, target };
     self.postMessage(message);
   });
   const message: EstimateMessage = { type: 'result', result };

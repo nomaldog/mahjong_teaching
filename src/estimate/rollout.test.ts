@@ -105,6 +105,48 @@ describe('candidate rollout through the live mahjong rules', () => {
     expect(simulate(position, world, ordinary)).toMatchObject({ won: true, loss: 0, riichiPaid: 0 });
   });
 
+  it('counts a new declaration and the payment on another player’s tsumo, but not as deal-in', () => {
+    const hands: World['hands'] = [
+      handWaitingRed[0],
+      codes('m123p123s123z5556'),
+      codes('m22445p12346s889'),
+      codes('p33445566s1122z1'),
+    ];
+    const { position, world } = createFixture(hands, [{ code: 'z7' }], 0, [ordinary.action, declare.action], 2);
+    // Non-dealer's first uninterrupted draw is chiihou; the dealer pays
+    // 16,000 and two honba add 200. The declaration costs a separate 1,000.
+    world.live.unshift(take(world.live, 'z6'));
+    expect(simulate(position, world, ordinary)).toEqual({
+      delta: -16_200, gain: 0, loss: 16_200, riichiPaid: 0, won: false, dealtIn: false, immediateRon: [],
+    });
+    expect(simulate(position, world, declare)).toEqual({
+      delta: -17_200, gain: 0, loss: 17_200, riichiPaid: 1_000, won: false, dealtIn: false, immediateRon: [],
+    });
+  });
+
+  it('does not charge an own stick already paid before the observed winning draw', () => {
+    const hands: World['hands'] = [
+      handWaitingRed[0],
+      codes('m111223344p789z1'),
+      codes('m122334455p223z2'),
+      codes('p111446677s123z3'),
+    ];
+    const upcoming = ['z7', 'z7', 'z6', 'z5'];
+    const tsumo: Candidate = { action: { id: 'tsumo', kind: 'tsumo', label: 'ツモ' } };
+    const current = createFixture(hands, [
+      { code: 'z7', discarded: true, riichi: true },
+      ...upcoming.map((code, i) => ({ code, discarded: i < 3 })),
+    ], 0, [tsumo.action]);
+    expect(current.position.sticks).toBe(1);
+    expect(current.position.players[0].score).toBe(24_000);
+    // Dealer haneman (double riichi, ippatsu, menzen tsumo, sanshoku)
+    // plus its own previously paid 1,000-point stick. The old debit is
+    // already in the observed score, so it must not be booked again.
+    expect(simulate(current.position, current.world, tsumo)).toEqual({
+      delta: 19_000, gain: 19_000, loss: 0, riichiPaid: 0, won: true, dealtIn: false, immediateRon: [],
+    });
+  });
+
   it('replays a prior declaration discard into furiten and never rons on that genbutsu', () => {
     const { position, world } = createFixture(handWaitingRed, [
       { code: 'm9', discarded: true }, { code: 'z7', discarded: true, riichi: true },

@@ -1,24 +1,20 @@
-.estimate-disclosure {
-  margin-bottom: .52em;
-  border: 1px solid #83ded47d;
-  border-left: .17em solid #7ae4d2;
-  border-radius: .46em;
-  background: #163d48;
-}
-.estimate-disclosure > summary { padding: .46em .58em; cursor: pointer; color: #d6fff4; }
-.estimate-disclosure > summary small { display: inline-block; margin-left: .55em; color: #bbdfdf; font-size: .81em; }
-.estimate-disclosure .estimate-panel { margin: 0 .35em .35em; }
-
 .estimate-balances { padding: 0; margin: .4em 0; display: grid; gap: .45em; list-style: none; }
 .estimate-balance { padding: .45em .55em; border-radius: .35em; background: #173e4e; }
-.estimate-balance > strong { display: block; color: #f5fcfd; }
-.estimate-balance dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .3em 0 0; gap: .24em .48em; }
+.estimate-balance-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .4em; color: #f5fcfd; }
+.estimate-balance-score { color: #ffe0a2; font-size: 1.52em; font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; }
+.estimate-balance-score small { font-size: .52em; color: #d6e9ed; }
+.estimate-balance-range { margin: .15em 0 .32em; color: #c4e0e7; font-size: .81em; }
+.estimate-balance dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: .3em 0 0; gap: .24em .38em; }
 .estimate-balance dl > div { min-width: 0; padding-top: .19em; border-top: 1px solid #a3ccd24a; }
 .estimate-balance dt { color: #c4e0e7; font-size: .77em; }
-.estimate-balance dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.estimate-balance dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .estimate-balance-gain { color: #a5f4c7; }
 .estimate-balance-loss { color: #ffc1bf; }
-.estimate-balance dd small { color: #c4e0e7; }
+.estimate-balance-net-range, .estimate-balance-detail { color: #c4e0e7; }
+.estimate-balance-net-range { display: block; }
+.estimate-balance-detail { margin-top: .3em; font-size: .82em; }
+.estimate-balance-detail summary { cursor: pointer; }
+.estimate-balance-detail ul { margin: 0; padding-inline-start: 1.35em; }
 
 .estimate-panel, .estimate-review {
   margin-block: .65em;
@@ -38,11 +34,14 @@
   gap: .25em .65em;
 }
 .estimate-heading h3 { margin: 0; font-size: 1.08em; }
+.estimate-heading h3 small { color: #ffe0a2; }
+.coach-body > .estimate-panel { margin-top: 0; border-left: .18em solid #7ae4d2; }
 .estimate-heading span, .estimate-note, .estimate-result > p, .estimate-pair small {
   color: #bfdce1;
   margin: .25em 0;
 }
 .estimate-actions { display: flex; flex-wrap: wrap; gap: .35em; margin-block: .45em; }
+.estimate-actions--running { align-items: center; }
 .estimate-actions button, .estimate-review select {
   min-height: var(--coach-target, 2.75rem);
   padding: .4em .65em;
@@ -52,6 +51,10 @@
   font-weight: 700;
 }
 .estimate-actions button:hover { background: #315c69; }
+.estimate-actions--budgets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.estimate-actions--budgets button { display: grid; place-content: center; gap: .2em; padding: .3em .15em; line-height: 1.1; }
+.estimate-actions--budgets button span { color: #d2e9ee; font-size: .83em; }
+.estimate-actions--budgets button b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .estimate-pairs, .estimate-samples { margin: .4em 0; padding: 0; list-style: none; display: grid; gap: .4em; }
 .estimate-pair, .estimate-samples li { display: grid; gap: .15em; padding: .4em; border-radius: .25em; background: #13323f; }
 .estimate-pair strong, .estimate-hold { color: #f5d482; }

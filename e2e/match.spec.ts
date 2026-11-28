@@ -344,24 +344,32 @@ test('the worker estimates paired outcomes before and after the same decision', 
   const board = decisionBoard(page);
   await board.getByRole('button', { name: '候補を比較', exact: true }).click();
   const panel = page.locator('.coach-panel');
-  await panel.getByRole('button', { name: /四筒.*テンパイ.*最大4枚/ }).click();
-  await panel.getByText('得点の期待値', { exact: true }).click();
   const estimate = panel.getByRole('region', { name: '推定局収支' });
-  await estimate.getByRole('button', { name: '期待値を試算（128世界）' }).click();
+  await expect(estimate.getByRole('heading', { name: /収支スコア.*0〜100/ })).toBeInViewport();
+  await expect(estimate.getByText('収支スコア未試算', { exact: false })).toBeVisible();
+  await panel.getByRole('button', { name: /四筒.*テンパイ.*最大4枚/ }).click();
+  await estimate.getByRole('button', { name: '試算（128局）', exact: true }).click();
   await estimate.getByRole('button', { name: '試算を取り消す' }).click();
   await expect(estimate.getByText('試算を取り消しました。')).toBeVisible();
-  await estimate.getByRole('button', { name: '期待値を試算（128世界）' }).click();
-  await expect(estimate.getByText('比較した候補の中で · 128世界')).toBeAttached({ timeout: 14_000 });
-  await estimate.getByRole('button', { name: '追加解析（1,024世界）' }).click();
-  await expect(estimate.getByText('比較した候補の中で · 1,024世界')).toBeAttached({ timeout: 65_000 });
   const balances = estimate.getByRole('list', { name: '候補ごとの収支期待値' });
+  await estimate.getByRole('button', { name: '試算（128局）', exact: true }).click();
+  await expect(estimate.getByText('共通の仮想局 · 128局')).toBeAttached({ timeout: 14_000 });
+  await expect(balances.locator('[data-score]')).toHaveCount(2);
+  await estimate.getByRole('button', { name: '精密解析（4,096局）' }).click();
+  await expect(estimate.getByText(/試算中 .*\/4,096局/)).toBeVisible();
+  await expect(estimate.getByText('共通の仮想局 · 128局')).toBeAttached();
+  await estimate.getByRole('button', { name: '試算を取り消す' }).click();
+  await expect(estimate.getByText('共通の仮想局 · 128局')).toBeAttached();
+  await estimate.getByRole('button', { name: '追加解析（1,024局）' }).click();
+  await expect(estimate.getByText('共通の仮想局 · 1,024局')).toBeAttached({ timeout: 65_000 });
   await expect(balances.getByRole('listitem')).toHaveCount(2);
   const values = await balances.locator('[data-estimate-balance]').evaluateAll(items => items.map(item => {
     const data = (item as HTMLElement).dataset;
-    return { gain: Number(data.gain), loss: Number(data.loss), net: Number(data.net), score: data.score };
+    return { gain: Number(data.gain), loss: Number(data.loss), net: Number(data.net),
+      score: Number(data.score), low: Number(data.scoreLow), high: Number(data.scoreHigh) };
   }));
   expect(values.every(({ gain, loss, net }) => gain >= 0 && loss >= 0 && gain - loss === net)).toBe(true);
-  expect(values.every(({ score }) => score === 'held' || (Number(score) >= 0 && Number(score) <= 100))).toBe(true);
+  expect(values.every(({ score, low, high }) => 0 <= low && low <= score && score <= high && high <= 100)).toBe(true);
   const range = estimate.locator('.estimate-range').first();
   await expect(range).toHaveAttribute('aria-label', /約95％の区間/);
   const description = await range.getAttribute('aria-label');
@@ -369,7 +377,7 @@ test('the worker estimates paired outcomes before and after the same decision', 
   await board.locator('button[data-tile-id]:has([data-code="p4"])').click();
   const result = page.getByRole('dialog', { name: '練習結果' });
   await result.getByText('この対局の一手を試算する', { exact: true }).click();
-  await result.getByRole('button', { name: '追加解析（1,024世界）' }).click();
+  await result.getByRole('button', { name: '追加解析（1,024局）' }).click();
   await expect(result.locator('.estimate-range').first()).toHaveAttribute('aria-label', description!);
 });
 

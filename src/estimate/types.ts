@@ -46,7 +46,8 @@ export interface ReviewItem {
   label: string;
 }
 
-export type Budget = 'quick' | 'deep';
+export const BUDGET_SAMPLES = { quick: 128, deep: 1024, precise: 4096 } as const;
+export type Budget = keyof typeof BUDGET_SAMPLES;
 
 export interface EstimateRequest {
   position: EstimatePosition;
@@ -62,6 +63,10 @@ export interface CandidateEstimate {
   mean: number;
   gainMean: number;
   lossMean: number;
+  gainHits: number;
+  lossHits: number;
+  gainInterval: Interval;
+  lossInterval: Interval;
   /** Portion of lossMean attributable to riichi deposits paid in the rollout. */
   riichiPaidMean: number;
   interval: Interval;

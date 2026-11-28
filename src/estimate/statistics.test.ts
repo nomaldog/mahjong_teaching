@@ -3,7 +3,7 @@ import { createPracticeView } from '../coach/practice';
 import { analyzeCoach } from '../coach/analyze';
 import { estimatePosition, selectCandidates } from './position';
 import { simulate } from './rollout';
-import { balanceScore, summarize, wilson } from './statistics';
+import { balanceScore, meanInterval, summarize, wilson } from './statistics';
 import { sampleWorld } from './world';
 
 const outcome = (delta: number) => ({
@@ -24,13 +24,40 @@ test('reports means of paid and received points even when both occur in the same
     [{ ...outcome(8_000), gain: 9_000, loss: 1_000, riichiPaid: 1_000 }],
     [{ ...outcome(-5_000), gain: 0, loss: 5_000, riichiPaid: 1_000 }],
   ]);
-  expect(estimate).toMatchObject({ gainMean: 4_500, lossMean: 3_000, riichiPaidMean: 1_000, mean: 1_500 });
+  expect(estimate).toMatchObject({
+    gainMean: 4_500, lossMean: 3_000, riichiPaidMean: 1_000, mean: 1_500, gainHits: 1, lossHits: 2,
+  });
   expect(estimate.gainMean - estimate.lossMean).toBe(estimate.mean);
+  expect(estimate.gainInterval.low).toBe(0);
+  expect(estimate.lossInterval.low).toBe(0);
+  expect(estimate.gainInterval.high).toBeGreaterThan(estimate.gainMean);
+  expect(estimate.lossInterval.high).toBeGreaterThan(estimate.lossMean);
+});
+
+test('uses the exact finite-sample Student interval and adjusts simultaneously for all pairs', () => {
+  // With these two points the standard error is 1. Student t(1) is a
+  // standard Cauchy, with closed-form inverse CDF tan(pi * (p - 1/2)).
+  const ordinary = meanInterval([0, 2]).interval;
+  const simultaneous = meanInterval([0, 2], 6).interval;
+  expect(ordinary.half).toBeCloseTo(Math.tan(0.475 * Math.PI), 10);
+  expect(simultaneous.half).toBeCloseTo(Math.tan((0.5 - 0.025 / 6) * Math.PI), 9);
+  expect(simultaneous.low).toBeLessThan(ordinary.low);
+  expect(simultaneous.high).toBeGreaterThan(ordinary.high);
+  expect(meanInterval([1]).interval.half).toBe(Infinity);
+  expect(() => meanInterval([])).toThrow(/at least one sample/);
+});
+
+test('zero observations of a payment can be distinguished from nonzero payment samples', () => {
+  const { candidates: [a, b] } = summarize(['A', 'B'], [[outcome(0), outcome(-3_900)], [outcome(7_000), outcome(0)]]);
+  expect(a.lossHits).toBe(0);
+  expect(b.lossHits).toBe(1);
+  expect(a.gainHits).toBe(1);
+  expect(b.gainHits).toBe(0);
 });
 
 test('maps net points monotonically onto a bounded score with a neutral midpoint', () => {
-  const nets = [-Number.MAX_VALUE, -8_000, -4_000, 0, 4_000, 8_000, Number.MAX_VALUE];
-  expect(nets.map(balanceScore)).toEqual([0, 17, 25, 50, 75, 83, 100]);
+  const nets = [-Infinity, -Number.MAX_VALUE, -8_000, -4_000, 0, 4_000, 8_000, Number.MAX_VALUE, Infinity];
+  expect(nets.map(balanceScore)).toEqual([0, 0, 17, 25, 50, 75, 83, 100, 100]);
 });
 
 test('identical actions have zero difference, and reversing candidates reverses the result', () => {
