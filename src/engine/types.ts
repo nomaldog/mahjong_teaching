@@ -1,0 +1,94 @@
+export type Seat = 0 | 1 | 2 | 3;
+export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
+export type Scores = [number, number, number, number];
+export type Levels = [Difficulty, Difficulty, Difficulty, Difficulty];
+
+export interface MatchConfig {
+  seed: number;
+  dealer: Seat;
+  human: Seat;
+  levels: Levels;
+}
+
+/** Codes follow Majiang: m/p/s1-9, m/p/s0 is red five, z1-7. */
+export interface Tile {
+  id: string;
+  code: string;
+  drawn?: boolean;
+  riichi?: boolean;
+  called?: boolean;
+  sideways?: boolean;
+  concealed?: boolean;
+}
+
+export interface PlayerView {
+  seat: Seat;
+  wind: Seat;
+  score: number;
+  river: Tile[];
+  melds: Tile[][];
+  concealedCount: number;
+  riichi: boolean;
+}
+
+export type ActionKind = 'discard' | 'riichi' | 'chi' | 'pon' | 'kan' | 'ron' | 'tsumo' | 'pass' | 'abort';
+
+export interface Action {
+  id: string;
+  kind: ActionKind;
+  tileId?: string;
+  tiles?: string[];
+  label: string;
+}
+
+export interface Decision {
+  id: string;
+  seat: Seat;
+  actions: Action[];
+  /** The public discard or tile involved in a call window. */
+  offered?: Tile;
+  from?: Seat;
+}
+
+export interface RoundResult {
+  title: string;
+  details: string[];
+  delta: Scores;
+}
+
+export interface FinalResult {
+  scores: Scores;
+  /** Seat IDs in placement order. */
+  order: Seat[];
+}
+
+export interface MatchView {
+  human: Seat;
+  phase: 'playing' | 'round-end' | 'match-end';
+  roundWind: 0 | 1;
+  round: number;
+  honba: number;
+  sticks: number;
+  remaining: number;
+  player: Seat;
+  players: PlayerView[];
+  hand: Tile[];
+  dora: Tile[];
+  decision: Decision | null;
+  result: RoundResult | null;
+  final: FinalResult | null;
+}
+
+export type MatchEvent =
+  | { type: 'action'; decisionId: string; actionId: string }
+  | { type: 'next' }
+  | { type: 'levels'; levels: Levels };
+
+/** The controller sees only the public view and human's own observation. */
+export interface MatchEngine {
+  view(): MatchView;
+  /** Attempt one validated human action or a next-round command. */
+  apply(event: MatchEvent): boolean;
+  /** Advance one CPU/automatic step. Returns false when waiting. */
+  step(): boolean;
+}

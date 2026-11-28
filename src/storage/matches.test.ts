@@ -1,0 +1,84 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { MatchConfig } from '../engine/types';
+import { appendEvent, claimMatch, hasActiveMatch, openMatches, readActiveMatch, SaveConflict, startMatch, UnreadableMatch } from './matches';
+
+const config: MatchConfig = { seed: 12345, dealer: 1, human: 0, levels: ['beginner', 'beginner', 'intermediate', 'advanced'] };
+let database: IDBDatabase;
+
+beforeEach(async () => {
+  await new Promise<void>((resolve, reject) => {
+    const deletion = indexedDB.deleteDatabase('mahjong-teaching');
+    deletion.onsuccess = () => resolve();
+    deletion.onerror = () => reject(deletion.error);
+  });
+  database = await openMatches();
+});
+afterEach(() => database.close());
+
+describe('IndexedDB session log', () => {
+  it('restores config and ordered durable events after reopening', async () => {
+    expect(await hasActiveMatch(database)).toBe(false);
+    const start = await startMatch(database, config);
+    const action = { operation: { type: 'action', decisionId: 'd1', actionId: 'discard' } as const, walls: [] };
+    const next = { operation: { type: 'next' } as const, walls: [] };
+    const first = await appendEvent(database, start, action);
+    await appendEvent(database, first, next);
+    database.close();
+    database = await openMatches();
+    expect(await hasActiveMatch(database)).toBe(true);
+    expect(await readActiveMatch(database)).toMatchObject({
+      match: { config, revision: 2 }, events: [action, next],
+    });
+  });
+
+  it('rejects an old tab and duplicate revision without changing the log', async () => {
+    const first = await startMatch(database, config);
+    const otherTab = await openMatches();
+    try {
+      const claimed = await claimMatch(otherTab, first);
+      const next = { operation: { type: 'next' } as const, walls: [] };
+      await expect(appendEvent(database, first, next)).rejects.toBeInstanceOf(SaveConflict);
+      await appendEvent(otherTab, claimed, next);
+      await expect(appendEvent(otherTab, claimed, next)).rejects.toBeInstanceOf(SaveConflict);
+      await expect(claimMatch(database, first)).rejects.toBeInstanceOf(SaveConflict);
+      expect((await readActiveMatch(database))?.events).toEqual([next]);
+    } finally {
+      otherTab.close();
+    }
+  });
+
+  it('accepts exactly one concurrent append to the same revision', async () => {
+    const match = await startMatch(database, config);
+    const next = { operation: { type: 'next' } as const, walls: [] };
+    const results = await Promise.allSettled([
+      appendEvent(database, match, next), appendEvent(database, match, next),
+    ]);
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find(result => result.status === 'rejected')).toMatchObject({
+      reason: expect.any(SaveConflict),
+    });
+    expect((await readActiveMatch(database))?.events).toHaveLength(1);
+  });
+
+  it('rejects an incomplete log instead of replaying it at the wrong turn', async () => {
+    const match = await startMatch(database, config);
+    const next = { operation: { type: 'next' } as const, walls: [] };
+    await appendEvent(database, match, next);
+    const transaction = database.transaction('events', 'readwrite');
+    transaction.objectStore('events').delete([match.id, 1]);
+    await expect(readActiveMatch(database)).rejects.toBeInstanceOf(UnreadableMatch);
+  });
+
+  it('keeps an unfamiliar archive intact when starting a new match', async () => {
+    const old = await startMatch(database, config);
+    const tx = database.transaction('matches', 'readwrite');
+    tx.objectStore('matches').put({ ...old, format: 'future-format' });
+    await expect(readActiveMatch(database)).rejects.toBeInstanceOf(UnreadableMatch);
+    const current = await startMatch(database, { ...config, seed: 2 });
+    expect((await readActiveMatch(database))?.match).toEqual(current);
+    const archived = database.transaction('matches').objectStore('matches').get(old.id);
+    await expect(new Promise(resolve => { archived.onsuccess = () => resolve(archived.result); }))
+      .resolves.toMatchObject({ format: 'future-format' });
+  });
+});
