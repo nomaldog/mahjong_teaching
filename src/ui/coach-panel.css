@@ -1,0 +1,565 @@
+.mahjong-board {
+  --coach-top: max(
+    calc(var(--edge-top) + 102px),
+    calc(var(--top-inset, 0px) + var(--table-u, 1px) * 180)
+  );
+  --coach-right: max(var(--edge-right), calc(var(--right-inset, 0px) + 12px));
+  --coach-action-clearance: calc(var(--action-bottom) + max(48px, var(--table-u, 1px) * 76) + 10px);
+}
+
+.mahjong-board:has(.table-action-hint) {
+  --coach-action-clearance: calc(var(--action-bottom) + max(88px, var(--table-u, 1px) * 88) + 12px);
+}
+
+.mahjong-board:has(.action-chip:nth-child(4)) {
+  --coach-action-clearance: calc(var(--action-bottom) + max(130px, var(--table-u, 1px) * 128) + 12px);
+}
+
+.coach-trigger {
+  position: absolute;
+  z-index: 10;
+  top: calc(var(--coach-top) - 49px);
+  right: var(--coach-right);
+  min-height: 44px;
+  padding: 5px 13px;
+  border: 1px solid #96c9cc80;
+  border-radius: 7px;
+  background: #102a39ed;
+  color: #e1f3f2;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.coach-trigger:hover,
+.coach-trigger[aria-expanded="true"] {
+  border-color: #b7ebe8;
+  background: #234757;
+}
+
+.coach-panel {
+  --coach-divider: #96c9cd4a;
+  --coach-muted: #bfdee0;
+  position: absolute;
+  z-index: 10;
+  top: var(--coach-top);
+  right: var(--coach-right);
+  width: min(400px, max(325px, 32vw), calc(100% - var(--edge-left) - var(--coach-right)));
+  max-height: min(560px, calc(100% - var(--coach-top) - var(--coach-action-clearance)));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #a8d8d977;
+  border-radius: 9px;
+  background: #0d2534;
+  color: #eef9f8;
+  box-shadow: 0 8px 28px #06161ec7;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.mahjong-board .coach-panel .mj-tile {
+  --tile-w: 25px;
+  border-width: 1px;
+  border-bottom-width: 2px;
+  border-radius: 3px;
+}
+
+.coach-header {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 3px 5px 3px 12px;
+  border-bottom: 1px solid var(--coach-divider);
+  background: #153647;
+}
+
+.coach-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.coach-header h2:focus-visible {
+  outline: 2px solid #a9f2eb;
+  outline-offset: 3px;
+}
+
+.coach-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #eefafa;
+}
+
+.coach-close:hover {
+  background: #294e60;
+}
+
+.coach-close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.coach-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 11px 12px 13px;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+.coach-question,
+.coach-commit-state,
+.coach-call-yaku {
+  margin: 0 0 8px;
+}
+
+.coach-commit-state {
+  padding: 6px 8px;
+  border-inline-start: 2px solid #f0d58d;
+  background: #213745;
+  color: #f3f7f7;
+  font-size: 14px;
+}
+
+.coach-commit-state b {
+  margin-inline-end: 5px;
+  color: #f2db9b;
+}
+
+.coach-primary,
+.coach-toggle,
+.coach-link {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--coach-divider);
+  border-radius: 6px;
+  background: #17394a;
+  color: #f0fafa;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.coach-primary {
+  width: 100%;
+  margin-top: 7px;
+  border-color: #c7e7e4;
+  background: #c7e7e4;
+  color: #153241;
+}
+
+.coach-primary:hover {
+  background: #e6f5f4;
+}
+
+.coach-toggle {
+  width: 100%;
+  margin-top: 5px;
+}
+
+.coach-toggle:hover,
+.coach-link:hover {
+  background: #285062;
+}
+
+.coach-candidates {
+  display: grid;
+  gap: 5px;
+}
+
+.coach-candidates--all {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.coach-candidates--all .coach-candidate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 6px;
+}
+
+.coach-candidates--all .coach-candidate-stat {
+  grid-column: 2;
+  margin: 0;
+  text-align: start;
+}
+
+.coach-candidate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 5px 8px;
+  border: 1px solid var(--coach-divider);
+  border-radius: 6px;
+  background: #132e3e;
+  color: #edf9fa;
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: start;
+}
+
+.coach-candidate:hover {
+  border-color: #8ad5d0;
+}
+
+.coach-candidate[aria-pressed="true"] {
+  border-color: #8ad5d0;
+  background: #204856;
+}
+
+.coach-candidate-info,
+.coach-candidate-stat,
+.coach-focused-heading > span,
+.coach-ron-column small {
+  display: grid;
+  gap: 2px;
+}
+
+.coach-candidate small {
+  color: var(--coach-muted);
+  font-size: 12px;
+}
+
+.coach-candidate-stat {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.coach-candidate .coach-proven {
+  color: #a6eee2;
+}
+
+.coach-focused {
+  margin-top: 12px;
+  border-top: 1px solid var(--coach-divider);
+}
+
+.coach-focused-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 39px;
+  margin: 7px 0 9px;
+  line-height: 1.25;
+}
+
+.coach-focused-heading small {
+  color: var(--coach-muted);
+  font-size: 12px;
+}
+
+.coach-tradeoff {
+  margin: 7px 0;
+  padding: 6px 8px;
+  border-inline-start: 2px solid #80c8c3;
+  background: #173646;
+  font-size: 14px;
+}
+
+.coach-tradeoff p {
+  margin: 0;
+}
+
+.coach-tradeoff p + p {
+  margin-top: 4px;
+}
+
+.coach-note {
+  margin: 6px 0;
+  color: var(--coach-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.coach-section {
+  margin-top: 10px;
+  padding: 7px 8px;
+  border: 1px solid var(--coach-divider);
+  border-radius: 6px;
+  background: #112b39;
+}
+
+.coach-section-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.coach-section-title h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.coach-section-title span,
+.coach-waits small {
+  color: var(--coach-muted);
+  font-size: 13px;
+}
+
+.coach-section-title b {
+  color: #f1dc9a;
+}
+
+.coach-waits,
+.coach-risks,
+.coach-ron-column ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 7px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coach-waits li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.coach-waits .coach-wait-empty {
+  opacity: 0.56;
+}
+
+.coach-risks,
+.coach-ron-column ul {
+  flex-direction: column;
+}
+
+.coach-risks > li {
+  padding: 6px 0 3px;
+  border-top: 1px solid var(--coach-divider);
+}
+
+.coach-risk-heading,
+.coach-ron-column li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coach-risks p {
+  margin: 3px 0 1px;
+  font-size: 14px;
+}
+
+.coach-riichi-flag,
+.coach-risk-kind {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #213f50;
+  color: #d7eff0;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.coach-riichi-flag {
+  background: #6c3446;
+  color: #ffe3ea;
+}
+
+.coach-risk-kind--genbutsu {
+  background: #20534f;
+  color: #bcfaf2;
+}
+
+.coach-risk-kind--suji,
+.coach-risk-kind--wall {
+  background: #554729;
+  color: #fbebbc;
+}
+
+.coach-link {
+  margin-top: 3px;
+}
+
+.coach-detail {
+  margin-top: 8px;
+}
+
+.coach-detail summary {
+  display: list-item;
+  min-height: 44px;
+  padding: 9px 6px;
+  color: #ddf5f3;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.coach-blocks,
+.coach-block,
+.coach-call-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.coach-block {
+  padding: 3px;
+  border: 1px solid var(--coach-divider);
+  border-radius: 3px;
+}
+
+.coach-panel .coach-call-tiles .mj-tile,
+.coach-panel .coach-ron-column .mj-tile {
+  --tile-w: 19px;
+}
+
+.coach-ron-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 5px;
+}
+
+.coach-ron-column {
+  padding: 5px;
+  border: 1px solid var(--coach-divider);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.coach-ron-column h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.coach-ron-column small {
+  color: #f1dc9a;
+}
+
+.coach-furiten {
+  margin: 6px 0;
+  color: #ffe3ad;
+  font-size: 14px;
+}
+
+.coach-mode-setting {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 9px 0 0;
+  padding: 7px 0 1px;
+  border: 0;
+  border-top: 1px solid var(--dialog-divider, #96c9cd4a);
+  color: #dceef0;
+  font-size: 14px;
+}
+
+.coach-mode-setting > span {
+  font-weight: 700;
+}
+
+.coach-mode-setting select {
+  min-height: 44px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--dialog-divider, #96c9cd4a);
+  border-radius: 6px;
+  background: #102a3a;
+  color: #e9f7f7;
+  font: inherit;
+}
+
+.table-seat.is-coached,
+.table-scoreboard .table-seat.is-coached {
+  box-shadow: 0 0 0 3px #8de9dc, 0 0 10px #8de9dc95;
+}
+
+.river-tile--coach .mj-tile {
+  outline: 3px solid #abf3e5;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 2px #174d55, 0 0 14px #8ae9dcb0;
+}
+
+@media (orientation: portrait) {
+  .mahjong-board {
+    --coach-top: calc(var(--edge-top) + 100px);
+    --coach-action-clearance: calc(var(--action-bottom) + 57px);
+  }
+
+  .coach-panel {
+    width: min(402px, calc(100% - var(--edge-left) - var(--coach-right)));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .mahjong-board,
+  .mahjong-board:has(.table-action-hint),
+  .mahjong-board:has(.action-chip:nth-child(4)) {
+    --coach-top: max(54px, calc(var(--top-inset, 0px) + 54px));
+    --coach-action-clearance: calc(var(--action-bottom) + 53px);
+  }
+
+  .mahjong-board:has(.action-chip:nth-child(5)) {
+    --coach-action-clearance: calc(var(--action-bottom) + 100px);
+  }
+
+  .coach-trigger {
+    top: calc(var(--coach-top) - 49px);
+    right: calc(var(--right-inset, 0px) + var(--table-u, 1px) * 172 + 53px);
+  }
+
+  .coach-panel {
+    right: var(--edge-right);
+    width: min(328px, 45vw);
+  }
+
+  .coach-header {
+    min-height: 44px;
+    padding-block: 0;
+  }
+
+  .coach-body {
+    padding: 7px 8px 10px;
+  }
+
+  .coach-commit-state {
+    margin-bottom: 5px;
+    padding-block: 3px;
+  }
+
+  .coach-candidates {
+    gap: 3px;
+  }
+
+  .coach-candidate {
+    min-height: 44px;
+    padding: 3px 6px;
+    line-height: 1.15;
+  }
+
+  .coach-candidate small {
+    font-size: 11px;
+  }
+
+  .coach-candidate-info,
+  .coach-candidate-stat {
+    gap: 1px;
+  }
+}
+
+@media (forced-colors: active) {
+  .river-tile--coach .mj-tile,
+  .table-seat.is-coached {
+    outline: 3px solid Highlight;
+  }
+}
