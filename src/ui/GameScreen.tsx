@@ -277,7 +277,7 @@ const badgeLabel: Record<LiveTileBadge, [string, string]> = {
   combined: ['両', '手の速さと現物の候補'],
 };
 
-function Hand({ tiles, actions, kind, disabled, onPick, onPreview, badges, metrics, showAdvice, readings, previewId }: {
+function Hand({ tiles, actions, kind, disabled, onPick, onPreview, badges, metrics, showAdvice, readings, previewId, practiceResultOpen }: {
   tiles: Tile[];
   actions: Action[];
   kind: 'discard' | 'riichi';
@@ -289,8 +289,17 @@ function Hand({ tiles, actions, kind, disabled, onPick, onPreview, badges, metri
   showAdvice: boolean;
   readings: boolean;
   previewId?: string;
+  practiceResultOpen?: boolean;
 }) {
   const hand = useRef<HTMLDivElement>(null);
+  const hadPracticeResult = useRef(false);
+  useLayoutEffect(() => {
+    if (hadPracticeResult.current && practiceResultOpen === false) {
+      // The previously focused discard may no longer exist after an answer.
+      hand.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+    }
+    hadPracticeResult.current = practiceResultOpen === true;
+  }, [practiceResultOpen]);
   const navigate = (event: KeyboardEvent<HTMLButtonElement>) => {
     if ((event.key === 'Enter' || event.key === ' ') && event.repeat) {
       event.preventDefault();
@@ -646,7 +655,7 @@ export default function GameScreen(props: GameScreenProps) {
         <Hand tiles={view.hand} actions={pendingCall ? [] : actions} kind={riichi ? 'riichi' : 'discard'}
           disabled={!decision || busy || !!pendingCall} onPick={commit} badges={cue?.badges}
           metrics={cue && Object.keys(cue.tiles).length ? cue.tiles : undefined} showAdvice={helpTiming === 'live'} readings={readings}
-          previewId={previewDiscardId}
+          previewId={previewDiscardId} practiceResultOpen={efficiency ? !!efficiency.feedback : undefined}
           onPreview={id => { if (live) setPreview(decision && id ? { decision: decision.id, actionId: id } : null); }} />
         {distance && <TenpaiIndicator {...distance} previewName={previewTile && tileName(previewTile.code)} />}
         {playing && <ContextActions view={view} selected={selected} riichi={riichi} busy={busy}

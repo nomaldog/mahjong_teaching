@@ -22,6 +22,7 @@
 
 .efficiency-result__heading span {
   width: max-content;
+  max-width: 100%;
   padding: .06rem .4rem;
   border: 1px solid currentColor;
   border-radius: 999px;
@@ -47,7 +48,7 @@
 
 .efficiency-result__comparison {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.75rem), 1fr));
   gap: .42rem;
 }
 
@@ -153,12 +154,13 @@
   display: inline-grid;
   grid-template-columns: auto auto;
   align-items: center;
+  max-inline-size: 100%;
   gap: .12rem;
   padding: .12rem .18rem;
   border-radius: .26rem;
   background: #061b25a6;
   font-size: .61rem;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .efficiency-result__waits .mj-tile { --tile-w: 1rem; }
@@ -200,8 +202,8 @@
   .efficiency-result__choice { padding: .38rem; }
   .efficiency-result__choice > header .mj-tile { --tile-w: 1.2rem; }
   .efficiency-result__choice dl { grid-template-columns: 1fr; gap: .16rem; }
-  .efficiency-result__choice dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: .2rem; padding: .22rem; }
-  .efficiency-result__choice dl :is(dt, dd) { white-space: nowrap; }
+  .efficiency-result__choice dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .2rem; padding: .22rem; }
+  .efficiency-result__choice dl :is(dt, dd) { min-inline-size: 0; overflow-wrap: anywhere; }
   .efficiency-result__waits li { grid-template-columns: auto; justify-items: center; }
   .efficiency-result__waits li span { font-size: .58rem; }
 }

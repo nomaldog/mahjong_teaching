@@ -404,3 +404,12 @@
   .mahjong-board:has(.table-river--self .river-tile:nth-child(19))
     .live-coach:is([data-live-context="discard"], [data-live-context="riichi"]) { display: none; }
 }
+
+@media (orientation: portrait) {
+  @container (max-width: 19rem) {
+    /* With very large text, keep the public tiles clear. The hand keeps
+       its figures and the full comparison remains an in-table action. */
+    .live-coach { display: none; }
+    .mahjong-board .table-action-hint--in-live { display: inline-flex; }
+  }
+}

@@ -244,6 +244,11 @@ test('call and pass appear on the touch table without hiding the hand', async ({
   await expect(pass).toBeInViewport({ ratio: 1 });
   const responseDecision = await decisionBoard(page).getAttribute('data-decision-id');
   await page.screenshot({ path: testInfo.outputPath('call-options.png') });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expect(page.getByTestId('live-coach')).toBeHidden();
+  await expect(actions.locator('.table-action-hint')).toBeInViewport({ ratio: 1 });
+  await expect(pass).toBeInViewport({ ratio: 1 });
   await pass.tap();
   await expect(decisionBoard(page)).not.toHaveAttribute('data-decision-id', responseDecision!);
 });

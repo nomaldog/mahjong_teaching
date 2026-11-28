@@ -86,3 +86,71 @@ test('efficiency drills teach one shape decision at a time without changing the 
   await expect(board).toHaveAttribute('data-decision-id', match.decision!);
   expect(await digest()).toEqual(match);
 });
+
+test('the hand regains keyboard focus after retrying or advancing a drill', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Keyboard drill navigation uses the desktop project.');
+  await page.goto('./#efficiency');
+  const board = page.getByRole('region', { name: '麻雀卓' });
+  const hand = board.locator('.human-hand button[data-tile-id]:enabled');
+  const result = page.getByRole('dialog');
+  const next = result.getByRole('button', { name: '次の問題へ' });
+
+  await hand.first().focus();
+  await page.keyboard.press('Enter');
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(result.getByRole('button', { name: 'もう一度' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(board).toHaveAttribute('data-efficiency-drill', '1');
+  await expect(hand.first()).toBeFocused();
+
+  await page.keyboard.press('ArrowRight');
+  await expect(hand.nth(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(board).toHaveAttribute('data-efficiency-drill', '2');
+  await expect(hand.first()).toBeFocused();
+});
+
+test('two-times text fits drill feedback and keeps live rivers clear on a narrow viewport', async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const pick = (button: Locator) => isMobile ? button.tap() : button.click();
+  const enlarge = () => page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await page.goto('./#efficiency');
+  const drillFont = await enlarge();
+  await pick(page.locator('.human-hand button:enabled').first());
+  const feedback = page.getByRole('dialog');
+  await expect(feedback).toContainText('2向聴');
+  await expect(feedback).toContainText('1向聴');
+  const bounds = await feedback.evaluate(dialog => {
+    const body = dialog.querySelector('.dialog-scroll')!;
+    const footer = dialog.querySelector('.dialog-fixed-footer')!;
+    return {
+      overflow: Math.max(body.scrollWidth - body.clientWidth, footer.scrollWidth - footer.clientWidth),
+      labelsFit: [...footer.querySelectorAll('button')].every(button => {
+        const box = button.getBoundingClientRect();
+        const label = document.createRange();
+        label.selectNodeContents(button);
+        return [...label.getClientRects()].every(text => text.left >= box.left - 1 && text.right <= box.right + 1
+          && text.top >= box.top - 1 && text.bottom <= box.bottom + 1);
+      }),
+    };
+  });
+  expect(bounds.overflow).toBeLessThanOrEqual(1);
+  expect(bounds.labelsFit).toBe(true);
+  await expect(feedback.getByRole('button', { name: '次の問題へ' })).toBeInViewport();
+
+  await drillFont.evaluate(style => { style.parentNode?.removeChild(style); });
+  await page.goto('./#practice');
+  const board = page.getByRole('region', { name: '麻雀卓' });
+  const summary = board.getByTestId('live-coach');
+  await expect(summary).toBeVisible();
+  await enlarge();
+  await expect(summary).toBeHidden();
+  await expect(board.getByTestId('tile-advice')).toHaveCount(14);
+  const compare = board.getByRole('button', { name: '候補を比較' });
+  await expect(compare).toBeInViewport();
+  await pick(compare);
+  await expect(board.getByRole('region', { name: '二候補を比較' })).toBeVisible();
+});

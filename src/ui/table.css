@@ -774,6 +774,7 @@
 
 .dialog-fixed-footer {
   display: flex;
+  flex-wrap: wrap;
   gap: .42rem;
   padding: .58rem var(--dialog-padding);
   border-block-start: 1px solid var(--dialog-divider);
@@ -785,7 +786,7 @@
   min-width: 0;
   padding-inline: .45rem;
   font-size: clamp(.8rem, 3vw, 1rem);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .dialog-fixed-footer .dialog-primary { flex-grow: 1.5; }
