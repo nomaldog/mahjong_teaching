@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MatchConfig } from '../engine/types';
-import { appendEvent, claimMatch, hasActiveMatch, openMatches, readActiveMatch, SaveConflict, startMatch, UnreadableMatch } from './matches';
+import { appendEvent, claimMatch, hasActiveMatch, openMatches, readActiveMatch, SaveConflict, startMatch, truncateEvents, UnreadableMatch } from './matches';
 
 const config: MatchConfig = { seed: 12345, dealer: 1, human: 0, levels: ['beginner', 'beginner', 'intermediate', 'advanced'] };
 let database: IDBDatabase;
@@ -68,6 +68,33 @@ describe('IndexedDB session log', () => {
     const transaction = database.transaction('events', 'readwrite');
     transaction.objectStore('events').delete([match.id, 1]);
     await expect(readActiveMatch(database)).rejects.toBeInstanceOf(UnreadableMatch);
+  });
+
+  it('atomically removes the suffix, and rejects stale readers even at the same log length again', async () => {
+    const start = await startMatch(database, config);
+    const first = { operation: { type: 'action', decisionId: 'd1', actionId: 'first' } as const, walls: [] };
+    const abandoned = { operation: { type: 'action', decisionId: 'd2', actionId: 'discard-a' } as const, walls: [] };
+    const replacement = { operation: { type: 'action', decisionId: 'd2', actionId: 'discard-b' } as const, walls: [] };
+    const stale = await appendEvent(database, await appendEvent(database, start, first), abandoned);
+    const undo = await truncateEvents(database, stale, 1);
+    expect(await readActiveMatch(database)).toMatchObject({ match: { revision: 1, undoFloor: 1 }, events: [first] });
+
+    const replaced = await appendEvent(database, undo, replacement);
+    expect(replaced.revision).toBe(stale.revision);
+    await expect(appendEvent(database, stale, abandoned)).rejects.toBeInstanceOf(SaveConflict);
+    await expect(claimMatch(database, stale)).rejects.toBeInstanceOf(SaveConflict);
+    await expect(truncateEvents(database, stale, 1)).rejects.toBeInstanceOf(SaveConflict);
+    await expect(truncateEvents(database, replaced, 0)).rejects.toBeInstanceOf(RangeError);
+    expect(await readActiveMatch(database)).toEqual({ match: replaced, events: [first, replacement] });
+  });
+
+  it('uses the same tab ownership rule as appending to a match', async () => {
+    const start = await startMatch(database, config);
+    const discard = { operation: { type: 'action', decisionId: 'd1', actionId: 'discard' } as const, walls: [] };
+    const oldOwner = await appendEvent(database, start, discard);
+    const newOwner = await claimMatch(database, oldOwner);
+    await expect(truncateEvents(database, oldOwner, 0)).rejects.toBeInstanceOf(SaveConflict);
+    expect(await readActiveMatch(database)).toEqual({ match: newOwner, events: [discard] });
   });
 
   it('keeps an unfamiliar archive intact when starting a new match', async () => {

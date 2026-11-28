@@ -141,6 +141,7 @@ declare module '@kobalab/majiang-core' {
     _status: string;
     _reply: CoreReply[];
     _hule: number[];
+    _neng_rong: Array<number | boolean>;
     _max_jushu: number;
     _lianzhuang: boolean;
     _no_game: boolean;
@@ -148,8 +149,10 @@ declare module '@kobalab/majiang-core' {
     model: GameModel;
     handler: () => void;
     delay(callback: () => void, timeout?: number): void;
+    add_paipu(record: Record<string, unknown>): void;
     kaiju(dealer?: number): void;
     qipai(wall?: Shan): void;
+    next(): void;
     jieju(): void;
     reply_kaiju(): void;
     reply_qipai(): void;
@@ -160,6 +163,13 @@ declare module '@kobalab/majiang-core' {
     reply_hule(): void;
     reply_pingju(): void;
     last(): void;
+    get_dapai(): string[];
+    get_chi_mianzi(wind: number): string[];
+    get_peng_mianzi(wind: number): string[];
+    get_gang_mianzi(wind?: number): string[];
+    allow_lizhi(tile: string): boolean | string[];
+    allow_hule(wind?: number): boolean;
+    allow_pingju(): boolean;
     static get_dapai(rule: CoreRule, hand: Shoupai): string[];
     static get_chi_mianzi(rule: CoreRule, hand: Shoupai, tile: string, remaining: number): string[];
     static get_peng_mianzi(rule: CoreRule, hand: Shoupai, tile: string, remaining: number): string[];

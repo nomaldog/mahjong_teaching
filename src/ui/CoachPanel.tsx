@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type {
   CallShape, CoachAnalysis, CoachDiscard, CoachMark, RiskEvidence, RonOption, Shape,
 } from '../coach/types';
@@ -15,6 +16,8 @@ interface CoachPanelProps {
   onExplain: () => void;
   onClose: () => void;
   onRiver: (mark: CoachMark) => void;
+  onCompare: (actionId: string) => void;
+  estimate?: ReactNode;
 }
 
 const WINDS = ['東', '南', '西', '北'];
@@ -63,6 +66,9 @@ function comparisons(candidates: CoachDiscard[], selected: CoachDiscard | undefi
   add(selected, 'あなたの候補');
   add(attack, '攻撃の対案');
   add(defense, '守備の対案');
+  if (new Set(result.map(candidate => candidate.code)).size < 2) {
+    add(options.find(candidate => !result.some(shown => shown.code === candidate.code)), '別の打牌');
+  }
   return { result, tags, defense };
 }
 
@@ -226,10 +232,11 @@ function DiscardButton({ candidate, focused, tags, onClick }: {
   </button>;
 }
 
-function DiscardComparison({ analysis, selectedActionId, onRiver }: {
+function DiscardComparison({ analysis, selectedActionId, onRiver, onCompare }: {
   analysis: CoachAnalysis;
   selectedActionId: string | null;
   onRiver: CoachPanelProps['onRiver'];
+  onCompare: CoachPanelProps['onCompare'];
 }) {
   const [showAll, setShowAll] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -243,6 +250,7 @@ function DiscardComparison({ analysis, selectedActionId, onRiver }: {
   const rationale = focused ? approach(focused, analysis.discards) : null;
   const focusComparison = (candidate: CoachDiscard) => {
     setFocusId(candidate.action.id);
+    onCompare(candidate.action.id);
     if (!showAll) return;
     requestAnimationFrame(() => {
       const target = details.current;
@@ -254,9 +262,7 @@ function DiscardComparison({ analysis, selectedActionId, onRiver }: {
   };
 
   return <>
-    <p className="coach-commit-state">{selected
-      ? <><b>仮選択中</b> {selected.action.label}</>
-      : <><b>仮選択なし</b> 切る牌は手牌で選んでください。</>}</p>
+    <p className="coach-commit-state"><b>手の速さと守備を比べる</b> 0向聴はテンパイ。同じ向聴なら右の枚数が多い方が手は進みやすくなります。</p>
     <div className={`coach-candidates${showAll ? ' coach-candidates--all' : ''}`} id={expanded}
       role="group" aria-label={showAll ? '全候補' : '比較候補'}>
       {visible.map(candidate => <DiscardButton key={candidate.action.id} candidate={candidate}
@@ -283,14 +289,15 @@ function DiscardComparison({ analysis, selectedActionId, onRiver }: {
       <HandForm shape={focused.shape} />
       <RiichiDetail candidate={focused} />
     </div>}
-    <p className="coach-note">比較先を変えても、確定する牌は変わりません。打牌の優劣や放銃率を示すものではありません。</p>
+    <p className="coach-note">牌の下は左がテンパイまでの向聴数、右が有効牌の上限枚数。右が多いほど手を進める候補が増えますが、放銃のしやすさは別です。</p>
   </>;
 }
 
-function CallComparison({ calls, visibility, selectedActionId }: {
+function CallComparison({ calls, visibility, selectedActionId, onCompare }: {
   calls: CallShape[];
   visibility: CoachAnalysis['visibility'];
   selectedActionId: string | null;
+  onCompare: CoachPanelProps['onCompare'];
 }) {
   const [focusId, setFocusId] = useState<string | null>(null);
   const candidates = [...calls].sort((a, b) => Number(b.action.kind === 'pass') - Number(a.action.kind === 'pass'));
@@ -298,11 +305,11 @@ function CallComparison({ calls, visibility, selectedActionId }: {
   const focused = candidates.find(candidate => candidate.action.id === focusId) ?? selected ?? candidates[0];
   return <>
     <p className="coach-commit-state">{selected ? <><b>仮選択中</b> {selected.action.label}</>
-      : <><b>比較のみ</b> 鳴き・見送りは卓の操作ボタンから選びます。</>}</p>
+      : <><b>鳴いたあとの手の進み方と役</b> テンパイに近づいても、役がなければ和了できません。</>}</p>
     <div className="coach-candidates" role="group" aria-label="鳴き・見送りの候補">
       {candidates.map(candidate => <button type="button" className="coach-candidate" key={candidate.action.id}
         data-coach-action={candidate.action.id} aria-pressed={focused?.action.id === candidate.action.id}
-        onClick={() => setFocusId(candidate.action.id)}>
+        onClick={() => { setFocusId(candidate.action.id); onCompare(candidate.action.id); }}>
         {candidate.action.tiles?.length ? <span className="coach-call-tiles">
           {candidate.action.tiles.map((code, index) => <TileFace key={index} code={code} label={tileName(code)} />)}
         </span> : null}
@@ -323,7 +330,7 @@ function CallComparison({ calls, visibility, selectedActionId }: {
   </>;
 }
 
-export default function CoachPanel({ view, analysis, selectedActionId, mode, onExplain, onClose, onRiver }: CoachPanelProps) {
+export default function CoachPanel({ view, analysis, selectedActionId, mode, onExplain, onClose, onRiver, onCompare, estimate }: CoachPanelProps) {
   const heading = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -359,16 +366,17 @@ export default function CoachPanel({ view, analysis, selectedActionId, mode, onE
       </button>
     </header>
     <div className="coach-body">
+      {!isQuestion && estimate}
       {isQuestion ? <>
         <p className="coach-question">{question(view)}</p>
         <button className="coach-primary" type="button" onClick={onExplain}>候補を比較</button>
       </> : analysis ? <>
         {showCallFirst && <CallComparison key={`calls-${view.decision?.id}`}
-          calls={analysis.calls} visibility={analysis.visibility} selectedActionId={selectedActionId} />}
+          calls={analysis.calls} visibility={analysis.visibility} selectedActionId={selectedActionId} onCompare={onCompare} />}
         {analysis.discards.length !== 0 && <DiscardComparison key={view.decision?.id} analysis={analysis}
-          selectedActionId={selectedActionId} onRiver={onRiver} />}
+          selectedActionId={selectedActionId} onRiver={onRiver} onCompare={onCompare} />}
         {!showCallFirst && analysis.calls.length !== 0 && <CallComparison key={`calls-${view.decision?.id}`}
-          calls={analysis.calls} visibility={analysis.visibility} selectedActionId={selectedActionId} />}
+          calls={analysis.calls} visibility={analysis.visibility} selectedActionId={selectedActionId} onCompare={onCompare} />}
         {!analysis.discards.length && !analysis.calls.length && <p className="coach-note">この手番に比較できる候補はありません。</p>}
       </> : <p className="coach-note" role="status">この局面の比較を表示できません。対局は続けられます。</p>}
     </div>

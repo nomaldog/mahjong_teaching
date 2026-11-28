@@ -63,9 +63,26 @@ function countInHand(hand: Shoupai, tile: string): number {
   return counts?.[rank] ?? 0;
 }
 
+const UKEIRE_CACHE_LIMIT = 1 << 15;
+const ukeireCache = new Map<string, number>();
+
 function ukeire(hand: Shoupai): number {
+  // Only the ordinary kinds and meld count affect this calculation, not the
+  // red-five identity or meld order. Each suit has at most nine base-five digits.
+  let key = String(hand._fulou.length);
+  for (const suit of ['m', 'p', 's', 'z']) {
+    let packed = 0;
+    const counts = hand._bingpai[suit];
+    for (let rank = 1; rank < counts.length; rank++) packed = 5 * packed + counts[rank];
+    key += ':' + packed;
+  }
+  const cached = ukeireCache.get(key);
+  if (cached !== undefined) return cached;
   const waits = Majiang.Util.tingpai(hand) ?? [];
-  return waits.reduce((sum, tile) => sum + Math.max(0, 4 - countInHand(hand, tile)), 0);
+  const total = waits.reduce((sum, tile) => sum + Math.max(0, 4 - countInHand(hand, tile)), 0);
+  if (ukeireCache.size >= UKEIRE_CACHE_LIMIT) ukeireCache.clear();
+  ukeireCache.set(key, total);
+  return total;
 }
 
 function isValueHonor(meld: string, roundWind: number, seatWind: number): boolean {
@@ -265,20 +282,26 @@ export class SimplePlayer extends Majiang.Player {
 
   private bestDiscard(options: CorePromptOption[]): CorePromptOption | undefined {
     const candidates = options.filter((option) => option.kind === 'discard' && option.tile);
+    let bestShanten = Infinity;
+    let bestSafe = -1;
     const ranked = candidates.map((option) => {
       const hand = this.shoupai.clone().dapai(option.tile!);
-      return {
-        option,
-        rank: {
-          tile: option.tile!,
-          shanten: Majiang.Util.xiangting(hand),
-          safe: this.difficulty === 'intermediate' ? this.safeAgainstRiichi(option.tile!) : 0,
-          ukeire: ukeire(hand),
-        },
-      };
+      const shanten = Majiang.Util.xiangting(hand);
+      const safe = this.difficulty === 'intermediate' ? this.safeAgainstRiichi(option.tile!) : 0;
+      if (shanten < bestShanten || (shanten === bestShanten && safe > bestSafe)) {
+        bestShanten = shanten;
+        bestSafe = safe;
+      }
+      return { option, hand, shanten, safe };
     });
-    ranked.sort((a, b) => compareDiscard(a.rank, b.rank));
-    return ranked[0]?.option;
+    // The comparator is lexicographic. Only choices tied on the first two
+    // keys can win, so do not calculate ukeire (34 trial draws) for the rest.
+    const finalists = ranked.filter(item => item.shanten === bestShanten && item.safe === bestSafe);
+    if (finalists.length === 1) return finalists[0].option;
+    return finalists.map(({ option, hand, shanten, safe }) => ({
+      option,
+      rank: { tile: option.tile!, shanten, safe, ukeire: ukeire(hand) },
+    })).sort((a, b) => compareDiscard(a.rank, b.rank))[0]?.option;
   }
 
   private safeAgainstRiichi(tile: string): number {

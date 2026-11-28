@@ -21,9 +21,11 @@ import type {
   MatchView,
   PlayerView,
   RoundResult,
+  ScoredYaku,
   Scores,
   Seat,
   Tile,
+  WinSettlement,
 } from './types';
 
 export const ENGINE_VERSION = 'east-v1';
@@ -87,6 +89,8 @@ export interface RecordedMatchEngine extends MatchEngine {
   step(replay?: StepRecord): boolean;
   lastStep(): StepRecord | null;
   record(): MatchRecord;
+  referenceAction(): Action | undefined;
+  roundEvidence(): { won: boolean; dealtIn: boolean };
   wallsSince(index: number): RoundWallRecord[];
 }
 
@@ -116,13 +120,21 @@ interface PreparedWall {
 
 interface HuleEvent {
   l: number;
-  baojia?: number | null;
-  defen?: number;
-  hupai?: Array<{ name?: string; fanshu?: number }>;
+  baojia: number | null;
+  shoupai: string;
+  fubaopai: string[] | null;
+  defen: number;
+  fu?: number;
+  fanshu?: number;
+  damanguan?: number;
+  hupai: Array<{ name: string; fanshu: number | string }>;
+  fenpei: number[];
 }
 
 interface PingjuEvent {
-  name?: string;
+  name: string;
+  shoupai: string[];
+  fenpei: number[];
 }
 
 const ACTION_LABEL: Record<ActionKind, string> = {
@@ -176,7 +188,7 @@ function cleanTile(value: string): string {
 
 function expandTiles(value: string): string[] {
   const tiles: string[] = [];
-  for (const group of value.match(/[mpsz]\d+/g) ?? []) {
+  for (const group of value.replace(/[+=-]/g, '').match(/[mpsz]\d+/g) ?? []) {
     for (const rank of group.slice(1)) tiles.push(`${group[0]}${rank}`);
   }
   return tiles;
@@ -244,7 +256,7 @@ function seededTiles(seed: number): PhysicalTileRecord[] {
   return tiles;
 }
 
-function jantamaRule(): CoreRule {
+export function jantamaRule(): CoreRule {
   return Majiang.rule({
     '配給原点': 25000,
     '順位点': ['15.0', '5.0', '-5.0', '-15.0'],
@@ -377,6 +389,7 @@ class EastMatchEngine implements RecordedMatchEngine {
       const prepared = wall ? null : this.takePreparedWall();
       originalQipai(wall ?? prepared!.wall);
       this.roundStart = asScores(this.game.model.defen);
+      this.result = null;
     };
 
     // The first hidden wall is persisted atomically with match creation.
@@ -399,7 +412,7 @@ class EastMatchEngine implements RecordedMatchEngine {
         score: core.defen[seat] ?? 25000,
         river: (river?._pai ?? []).map((tile, index) => this.riverTile(seat, tile, index)),
         melds: (hand?._fulou ?? []).map((meld, index) => this.meldTiles(seat, meld, index)),
-        meldCodes: seat === this.config.human ? [...(hand?._fulou ?? [])] : undefined,
+        meldCodes: [...(hand?._fulou ?? [])],
         concealedCount: handCount(hand),
         riichi: hand?.lizhi ?? false,
       };
@@ -425,7 +438,8 @@ class EastMatchEngine implements RecordedMatchEngine {
       })),
       decision: this.human?.decision ?? null,
       ronRestricted: hasRound && !this.players[this.config.human].simple._neng_rong,
-      result: this.result,
+      publicEvents: this.human ? this.publicEvents() : undefined,
+      result: this.phase === 'playing' ? null : this.result,
       final: this.final,
     };
   }
@@ -442,7 +456,6 @@ class EastMatchEngine implements RecordedMatchEngine {
       if (this.phase !== 'round-end') return false;
       this.activeLevels = [...this.pendingLevels];
       this.phase = 'playing';
-      this.result = null;
       this.recordInput(event);
       return true;
     }
@@ -454,6 +467,24 @@ class EastMatchEngine implements RecordedMatchEngine {
     callback(clone(reply));
     this.recordInput(event);
     return true;
+  }
+
+  /** Fixed-seat policy decision for offline held-out self-play, not coach input. */
+  referenceAction(): Action | undefined {
+    const pending = this.human;
+    if (!pending) return undefined;
+    const reply = this.players[this.config.human].simple.selectedReply;
+    return pending.decision.actions.find(action => sameReply(pending.replies.get(action.id) ?? {}, reply));
+  }
+
+  /** Public result events at the end of the round, used only for offline calibration. */
+  roundEvidence() {
+    const wins = (this.game._paipu.log.at(-1) ?? []).flatMap(event => {
+      const win = event.hule as { l: number; baojia?: number | null } | undefined;
+      return win ? [win] : [];
+    });
+    const humanWind = this.game.model.player_id.indexOf(this.config.human);
+    return { won: wins.some(win => win.l === humanWind), dealtIn: wins.some(win => win.baojia === humanWind) };
   }
 
   step(replay?: StepRecord): boolean {
@@ -613,7 +644,38 @@ class EastMatchEngine implements RecordedMatchEngine {
     }
     const from = prompt.fromWind == null ? undefined : asSeat(this.game.model.player_id[prompt.fromWind]);
     const offered = prompt.offered && from != null ? this.offeredTile(from, prompt.offered) : undefined;
-    this.human = { callback, replies, decision: { id, seat, actions, offered, from } };
+    const window = ({
+      zimo: 'draw', dapai: 'discard', fulou: 'after-call', gang: 'kan',
+    } as const)[prompt.status];
+    this.human = { callback, replies, decision: { id, seat, actions, offered, from, window } };
+  }
+
+  private publicEvents(): NonNullable<MatchView['publicEvents']> {
+    const log = this.game._paipu.log.at(-1) ?? [];
+    const ids = this.game.model.player_id;
+    const events: NonNullable<MatchView['publicEvents']> = [];
+    for (const entry of log) {
+      const draw = (entry.zimo ?? entry.gangzimo) as { l: number; p: string } | undefined;
+      const discard = entry.dapai as { l: number; p: string } | undefined;
+      const meld = (entry.fulou ?? entry.gang) as { l: number; m: string } | undefined;
+      const indicator = entry.kaigang as { baopai: string } | undefined;
+      if (draw) {
+        const seat = asSeat(ids[draw.l]);
+        events.push(seat === this.config.human
+          ? { type: 'draw', seat, code: cleanTile(draw.p), replacement: !!entry.gangzimo }
+          : { type: 'draw', seat, replacement: !!entry.gangzimo });
+      } else if (discard) {
+        events.push({
+          type: 'discard', seat: asSeat(ids[discard.l]), code: cleanTile(discard.p),
+          drawn: discard.p.includes('_'), riichi: discard.p.includes('*'),
+        });
+      } else if (meld) {
+        events.push({ type: entry.fulou ? 'meld' : 'kan', seat: asSeat(ids[meld.l]), meld: meld.m });
+      } else if (indicator?.baopai) {
+        events.push({ type: 'dora', code: indicator.baopai });
+      }
+    }
+    return events;
   }
 
   private toAction(
@@ -714,23 +776,58 @@ class EastMatchEngine implements RecordedMatchEngine {
       const value = (event as { pingju?: PingjuEvent }).pingju;
       return value ? [value] : [];
     }).at(-1);
-    const delta = asScores(this.game.model.defen.map((score, seat) => score - this.roundStart[seat]));
-    if (hule.length) {
-      const titles = hule.map((event) => {
-        const seat = this.game.model.player_id[event.l] ?? event.l;
-        return `${seat + 1}番席の${event.baojia == null ? 'ツモ' : 'ロン'}`;
-      });
-      const details = hule.flatMap((event) => {
-        const yaku = event.hupai?.map((item) => item.name).filter(Boolean) as string[] | undefined;
-        return [`${event.defen ?? 0}点`, ...(yaku ?? [])];
-      });
-      return { title: titles.join('・'), details, delta };
-    }
-    return {
-      title: pingju?.name || '流局',
-      details: delta.map((value, seat) => `${seat + 1}番席 ${value >= 0 ? '+' : ''}${value}点`),
-      delta,
-    };
+    const model = this.game.model;
+    const seatsByWind = model.player_id.map(asSeat) as [Seat, Seat, Seat, Seat];
+    const bySeat = (vector: number[]) => asScores(this.roundStart.map((_, seat) => vector[seatsByWind.indexOf(asSeat(seat))]));
+    const wins = hule.map((event): WinSettlement => {
+      const winner = seatsByWind[event.l];
+      const from = event.baojia == null ? null : seatsByWind[event.baojia];
+      const [concealed, ...melds] = event.shoupai.split(',');
+      const codes = expandTiles(concealed);
+      const delta = bySeat(event.fenpei);
+      const depositPoints = delta.reduce((total, change) => total + change, 0);
+      const yaku = event.hupai.map((item): ScoredYaku => typeof item.fanshu === 'number'
+        ? { name: item.name, han: item.fanshu }
+        : { name: item.name, yakuman: item.fanshu.length });
+      return {
+        winner, from, yaku, delta, depositPoints,
+        honbaPoints: delta[winner] - event.defen - depositPoints,
+        handPoints: event.defen,
+        fu: event.fu,
+        han: event.fanshu,
+        limit: this.winLimit(event),
+        hand: codes.map((code, index) => ({ id: `win-${winner}-${index}`, code, drawn: index === codes.length - 1 })),
+        melds: melds.filter(Boolean).map((meld, index) => this.meldTiles(winner, meld, index)),
+        uraIndicators: [...(event.fubaopai ?? [])],
+      };
+    });
+    const delta = asScores(model.defen.map((score, seat) => score - this.roundStart[seat]));
+    const after = asScores(model.defen);
+    const drawDelta = pingju ? bySeat(pingju.fenpei) : [0, 0, 0, 0];
+    const payout = asScores(after.map((_, seat) => wins.reduce((sum, win) => sum + win.delta[seat], drawDelta[seat])));
+    const before = asScores(after.map((score, seat) => score - payout[seat]));
+    const names = ['あなた', '下家', '対面', '上家'];
+    const title = wins.length
+      ? wins.map(win => `${names[(win.winner - this.config.human + 4) % 4]}の${win.from === null ? 'ツモ' : 'ロン'}`).join('・')
+      : pingju?.name || '流局';
+    const details = wins.flatMap(win => [`${win.handPoints}点`, ...win.yaku.map(yaku => yaku.name)]);
+    const tenpai = pingju?.name === '荒牌平局' ? seatsByWind.filter((_, wind) => !!pingju.shoupai[wind]) : undefined;
+    return { title, delta, details, settlement: {
+      roundWind: asSeat(model.zhuangfeng), round: model.jushu + 1, seatsByWind,
+      before, after, delta: payout, riichiPaid: asScores(before.map((score, seat) => this.roundStart[seat] - score)),
+      wins, tenpai,
+    } };
+  }
+
+  private winLimit(event: HuleEvent): string | undefined {
+    if (event.damanguan) return event.damanguan === 1 ? '役満' : `${event.damanguan}倍役満`;
+    const han = event.fanshu ?? 0;
+    if (han >= 13 && this.rule['数え役満あり']) return '数え役満';
+    if (han >= 11) return '三倍満';
+    if (han >= 8) return '倍満';
+    if (han >= 6) return '跳満';
+    const base = (event.fu ?? 0) * 2 ** (han + 2);
+    if (han >= 5 || base >= 2000 || (base === 1920 && this.rule['切り上げ満貫あり'])) return '満貫';
   }
 
   private finishMatch(): void {
@@ -742,7 +839,6 @@ class EastMatchEngine implements RecordedMatchEngine {
     });
     this.final = { scores, order };
     this.phase = 'match-end';
-    this.result = null;
   }
 
   private prepareWall(): PreparedWall {

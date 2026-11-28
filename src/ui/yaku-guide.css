@@ -1,0 +1,23 @@
+.table-dialog--guide { width: min(36rem, calc(100% - 20px)); }
+.yaku-guide { display: grid; gap: .65rem; color: #dcebf0; }
+.yaku-guide__current {
+  padding: .85rem;
+  border: 1px solid #74e1d36e;
+  border-left: 4px solid #75e5d4;
+  border-radius: 10px;
+  background: #123745;
+}
+.yaku-guide__current h2 { margin: 0; color: #ddfff7; font-size: 1.25rem; }
+.yaku-guide__current p { margin: .3rem 0 .75rem; }
+.yaku-guide__current ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: .4rem; padding: 0; margin: 0; list-style: none; }
+.yaku-guide__current li { display: grid; justify-items: center; gap: .24rem; padding: .35rem .15rem; border-radius: 6px; background: #0c2835; text-align: center; }
+.yaku-guide__current li small { color: #bce7e4; font-size: .78rem; }
+.yaku-guide__reminder { margin: 0; padding: .55rem .2rem; }
+.yaku-guide__reminder b { color: #ffe5a6; }
+.yaku-guide details { border: 1px solid #a1c9d342; border-radius: 8px; background: #122e3c; }
+.yaku-guide summary { padding: .6rem .8rem; color: #eafaff; font-weight: 800; cursor: pointer; }
+.yaku-guide dl { display: grid; gap: .65rem; margin: 0; padding: 0 .8rem .75rem; }
+.yaku-guide dl > div { border-top: 1px solid #a1c9d333; padding-top: .55rem; }
+.yaku-guide dt { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .65rem; font-weight: 800; }
+.yaku-guide dt span { color: #f9de9a; font-size: .87rem; }
+.yaku-guide dd { margin: .16rem 0 0; color: #d0e5ec; }

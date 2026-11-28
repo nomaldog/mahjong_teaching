@@ -15,6 +15,10 @@ export interface SavedMatch {
   config: MatchConfig;
   owner: string;
   revision: number;
+  /** Changes on undo, so reaching the same log length cannot validate an older read. */
+  branch?: string;
+  /** Discards before this index were already committed when undo was used. */
+  undoFloor?: number;
   initialWalls: RoundWallRecord[];
 }
 
@@ -104,6 +108,8 @@ function isSavedMatch(value: unknown): value is SavedMatch {
   const match = value as Partial<SavedMatch> | undefined;
   return !!match && match.format === FORMAT && typeof match.id === 'string' &&
     typeof match.owner === 'string' && Number.isSafeInteger(match.revision) && match.revision! >= 0 &&
+    (match.branch === undefined || typeof match.branch === 'string') &&
+    (match.undoFloor === undefined || (Number.isSafeInteger(match.undoFloor) && match.undoFloor >= 0 && match.undoFloor <= match.revision!)) &&
     Array.isArray(match.initialWalls) &&
     !!match.config && isSeat(match.config.human) && isSeat(match.config.dealer) &&
     Number.isInteger(match.config.seed) && match.config.seed >= 0 && match.config.seed <= 0xffffffff &&
@@ -153,7 +159,7 @@ export async function claimMatch(database: IDBDatabase, expected: SavedMatch): P
     request(transaction.objectStore('meta').get(ACTIVE)),
     request(store.get(expected.id)),
   ]);
-  if (activeId !== expected.id || !isSavedMatch(saved) || saved.revision !== expected.revision) {
+  if (activeId !== expected.id || !isSavedMatch(saved) || saved.revision !== expected.revision || saved.branch !== expected.branch) {
     await done;
     throw new SaveConflict('The active match changed during replay');
   }
@@ -173,12 +179,36 @@ export async function appendEvent(database: IDBDatabase, expected: SavedMatch, e
     request(store.get(expected.id)),
   ]);
   if (activeId !== expected.id || !isSavedMatch(saved) ||
-      saved.owner !== expected.owner || saved.revision !== expected.revision) {
+      saved.owner !== expected.owner || saved.revision !== expected.revision || saved.branch !== expected.branch) {
     await done;
     throw new SaveConflict('The active match has a newer owner or revision');
   }
   const match = { ...saved, revision: saved.revision + 1 };
   transaction.objectStore('events').add({ id: match.id, seq: match.revision, event });
+  store.put(match);
+  await done;
+  return match;
+}
+
+/** Remove the abandoned branch and update the active revision in the same transaction. */
+export async function truncateEvents(database: IDBDatabase, expected: SavedMatch, keep: number): Promise<SavedMatch> {
+  if (!Number.isSafeInteger(keep) || keep < (expected.undoFloor ?? 0) || keep >= expected.revision) {
+    throw new RangeError('Invalid undo revision');
+  }
+  const transaction = database.transaction(['meta', 'matches', 'events'], 'readwrite');
+  const done = completed(transaction);
+  const store = transaction.objectStore('matches');
+  const [activeId, saved] = await Promise.all([
+    request(transaction.objectStore('meta').get(ACTIVE)),
+    request(store.get(expected.id)),
+  ]);
+  if (activeId !== expected.id || !isSavedMatch(saved) || saved.owner !== expected.owner ||
+      saved.revision !== expected.revision || saved.branch !== expected.branch) {
+    await done;
+    throw new SaveConflict('Cannot undo a newer or differently owned branch');
+  }
+  const match = { ...saved, revision: keep, branch: makeId(), undoFloor: keep };
+  transaction.objectStore('events').delete(IDBKeyRange.bound([match.id, keep + 1], [match.id, saved.revision]));
   store.put(match);
   await done;
   return match;

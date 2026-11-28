@@ -84,8 +84,6 @@ test('first visit, human decision, and durable resume at the Pages subpath', asy
   const button = page.locator(`button[data-tile-id="${chosenTile}"]`);
   const before = await discards.count();
   await activate(button, isMobile);
-  await expect(discards).toHaveCount(before);
-  await activate(button, isMobile);
   await expect(discards).toHaveCount(before + 1);
   await expect.poll(async () => {
     return (await decision.count()) ? decision.getAttribute('data-decision-id') : null;
@@ -121,9 +119,8 @@ test('landscape table scales proportionally at matching aspect ratios', async ({
   test.skip(isMobile, 'Landscape scaling is measured independently of the compact touch layout.');
   const reference = { width: 1920, height: 1080 };
   await page.setViewportSize(reference);
-  await startEast(page);
-  await enabledTiles(page).first().click();
-  await expect(page.locator('.action-chip--confirm')).toBeVisible();
+  await startEast(page, false, 611);
+  await expect(page.locator('.action-chip--riichi')).toBeVisible();
   await page.mouse.move(0, 0);
 
   const measure = () => page.evaluate(() => {
@@ -141,7 +138,7 @@ test('landscape table scales proportionally at matching aspect ratios', async ({
       doraTile: bounds('.dora-tiles .mj-tile'),
       menuButton: bounds('.table-gear'),
       menuIcon: bounds('.table-gear svg'),
-      confirm: bounds('.action-chip--confirm'),
+      action: bounds('.action-chip--riichi'),
     };
   });
 
@@ -157,8 +154,8 @@ test('landscape table scales proportionally at matching aspect ratios', async ({
   near(baseline.opponentTile.height, 66, 3, 'opponent tile height at the reference resolution');
   near(baseline.doraTile.width, 53, 3, 'dora tile width at the reference resolution');
   near(baseline.doraTile.height, 76, 3, 'dora tile height at the reference resolution');
-  near(baseline.confirm.width, 252, 3, 'action button width at the reference resolution');
-  near(baseline.confirm.height, 70, 3, 'action button height at the reference resolution');
+  near(baseline.action.width, 252, 3, 'action button width at the reference resolution');
+  near(baseline.action.height, 70, 3, 'action button height at the reference resolution');
 
   const verifyScale = async (
     anchor: Awaited<ReturnType<typeof measure>>,
@@ -188,17 +185,15 @@ test('landscape table scales proportionally at matching aspect ratios', async ({
   await verifyScale(await measure(), wide.width, [wide, { width: 2560, height: 1280 }]);
 });
 
-test('touch layout remains playable when rotated mid-selection', async ({ page, isMobile }, testInfo) => {
+test('touch layout remains playable after rotation', async ({ page, isMobile }, testInfo) => {
   test.skip(!isMobile, 'Rotation is checked in the touch project.');
   await startEast(page, true);
   const choice = (await enabledTiles(page).last().getAttribute('data-tile-id'))!;
   const chosenTile = page.locator(`button[data-tile-id="${choice}"]`);
   const river = page.getByTestId('human-river').locator('.river-tile');
-  await chosenTile.tap();
-  await expect(chosenTile).toHaveAttribute('aria-pressed', 'true');
   await expect(river).toHaveCount(0);
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(chosenTile).toHaveAttribute('aria-pressed', 'true');
+  await expect(chosenTile).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath('landscape-table.png') });
   await checkPlayfield(page, true);
   await expect(river).toHaveCount(0);
@@ -206,15 +201,10 @@ test('touch layout remains playable when rotated mid-selection', async ({ page, 
   await expect(river).toHaveCount(1);
 });
 
-test('in-table menu closes without committing the selected tile', async ({ page, isMobile }) => {
+test('in-table menu closes without committing a discard', async ({ page, isMobile }) => {
   await startEast(page, isMobile);
   const tile = enabledTiles(page).first();
   const discard = page.getByTestId('human-river').locator('.river-tile');
-  const confirm = page.locator('.mahjong-board .action-chip--confirm');
-  await expect(confirm).toHaveCount(0);
-  await activate(tile, isMobile);
-  await expect(tile).toHaveAttribute('aria-pressed', 'true');
-  await expect(confirm).toHaveAccessibleName(/を切る$/);
   await activate(menuButton(page), isMobile);
   await expect(menuDialog(page)).toBeVisible();
   await expect(menuDialog(page).getByRole('button', { name: '対局を中断' })).toBeVisible();
@@ -222,9 +212,8 @@ test('in-table menu closes without committing the selected tile', async ({ page,
   else await page.keyboard.press('Escape');
   await expect(menuDialog(page)).toBeHidden();
   if (!isMobile) await expect(menuButton(page)).toBeFocused();
-  await expect(tile).toHaveAttribute('aria-pressed', 'true');
   await expect(discard).toHaveCount(0);
-  await activate(confirm, isMobile);
+  await activate(tile, isMobile);
   await expect(discard).toHaveCount(1);
 });
 
@@ -238,7 +227,6 @@ test('call and pass appear on the touch table without hiding the hand', async ({
     const tileId = await tile.getAttribute('data-tile-id');
     const choice = page.locator(`button[data-tile-id="${tileId}"]`);
     const decision = await decisionBoard(page).getAttribute('data-decision-id');
-    await choice.tap();
     await choice.tap();
     await expect(decisionBoard(page)).not.toHaveAttribute('data-decision-id', decision!);
   }
@@ -260,22 +248,20 @@ test('call and pass appear on the touch table without hiding the hand', async ({
   await expect(decisionBoard(page)).not.toHaveAttribute('data-decision-id', responseDecision!);
 });
 
-test('touch players can cancel riichi after choosing the declaration tile', async ({ page, isMobile }) => {
+test('touch players can cancel riichi before cutting the declaration tile', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Touch players cannot use Escape to cancel.');
   await startEast(page, true, 611); // This dealer's opening hand already offers riichi.
   const actions = page.locator('.mahjong-board .table-actions');
   const river = page.getByTestId('human-river').locator('.river-tile');
   await actions.getByRole('button', { name: '立直', exact: true }).tap();
   await expect(enabledTiles(page)).toHaveCount(2);
-  await enabledTiles(page).first().tap();
-  await expect(actions.locator('.action-chip--confirm')).toBeVisible();
   await actions.getByRole('button', { name: '立直をやめる', exact: true }).tap();
   await expect(actions.locator('.action-chip--confirm')).toHaveCount(0);
   await expect(enabledTiles(page)).toHaveCount(14);
   await expect(river).toHaveCount(0);
 });
 
-test('practice comparison shows the two waits and never changes the pending discard', async ({ page, isMobile }, testInfo) => {
+test('practice comparison shows the two waits without cutting a tile', async ({ page, isMobile }, testInfo) => {
   await page.goto('./#practice');
   const board = decisionBoard(page);
   const panel = board.locator('.coach-panel');
@@ -285,13 +271,13 @@ test('practice comparison shows the two waits and never changes the pending disc
   const initialId = await board.getAttribute('data-decision-id');
   const initialRiver = await ownRiver.count();
 
+  await pick(board.getByRole('button', { name: '対局メニュー' }));
+  await page.getByLabel('卓上の助言').selectOption('manual');
+  await pick(page.getByRole('button', { name: '閉じる', exact: true }));
   await pick(board.getByRole('button', { name: '考えるヒント', exact: true }));
   await expect(panel).toContainText('北家の河');
   await expect(panel.locator('[data-coach-action]')).toHaveCount(0);
-  await pick(panel.getByRole('button', { name: '助言を閉じる' }));
-
-  await pick(four);
-  await pick(board.getByRole('button', { name: '打牌を比較', exact: true }));
+  await pick(panel.getByRole('button', { name: '候補を比較', exact: true }));
   await expect(panel.getByRole('button', { name: /四筒.*テンパイ.*最大4枚/ })).toBeVisible();
   await expect(panel.getByRole('button', { name: /五筒.*テンパイ.*最大8枚/ })).toBeVisible();
   await checkPlayfield(page, isMobile);
@@ -300,14 +286,13 @@ test('practice comparison shows the two waits and never changes the pending disc
     const portrait = page.viewportSize()!;
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(panel).toBeVisible();
-    await expect(four).toHaveAttribute('aria-pressed', 'true');
+    await expect(four).toBeEnabled();
     await checkPlayfield(page, true);
     await page.setViewportSize(portrait);
   }
 
   await pick(panel.getByRole('button', { name: /五筒.*テンパイ.*最大8枚/ }));
   await expect(panel.locator('.coach-focused')).toContainText('五筒を切る');
-  await expect(four).toHaveAttribute('aria-pressed', 'true');
   await expect(ownRiver).toHaveCount(initialRiver);
   await expect(board).toHaveAttribute('data-decision-id', initialId!);
 
@@ -317,21 +302,91 @@ test('practice comparison shows the two waits and never changes the pending disc
   await pick(panel.getByRole('button', { name: '北家の河を確認' }));
   await expect(panel).toHaveCount(0);
   await expect(board.locator('.river-tile--coach [data-code="p4"]')).toHaveCount(1);
-  await expect(four).toHaveAttribute('aria-pressed', 'true');
-
-  await pick(board.getByRole('button', { name: '四筒を切る', exact: true }));
+  await pick(four);
   await expect(ownRiver).toHaveCount(initialRiver + 1);
   await expect(ownRiver.last().locator('[data-code="p4"]')).toHaveCount(1);
   await expect(board).toHaveCount(0);
 });
 
-test('learning mode can reconsider a chi without advancing the game', async ({ page, isMobile }) => {
+test('live teaching updates counts and river evidence without confirming the tile', async ({ page, isMobile }) => {
+  await page.goto('./#practice');
+  const live = page.getByTestId('live-coach');
+  const board = decisionBoard(page);
+  const four = board.locator('button[data-tile-id]:has([data-code="p4"])');
+  const five = board.locator('button[data-tile-id]:has([data-code="p5"])').first();
+  const focus = live.locator('[data-live-role="focus"]');
+  await expect(live).toBeVisible();
+  await expect(board.locator('[data-coach-badge="efficiency"]')).toHaveCount(1);
+  await expect(four).toHaveAttribute('data-coach-badge', 'safety');
+  await expect(four.getByTestId('tile-advice')).toHaveAttribute('data-ukeire', '4');
+  await expect(five.getByTestId('tile-advice')).toHaveAttribute('data-ukeire', '8');
+  await expect(board.locator('.river-tile--coach [data-code="p4"]')).toHaveCount(1);
+  await checkPlayfield(page, isMobile);
+  if (!isMobile) {
+    await four.hover();
+    await expect(focus).toContainText('四筒');
+    await expect(focus).toContainText(/最大\s*4枚/);
+    await expect(live.locator('[data-live-role="efficiency"]')).toContainText(/最大\s*8枚/);
+    await expect(live.locator('[data-live-bar]')).toHaveCount(2);
+    await five.hover();
+    await expect(focus).toContainText('五筒');
+    await expect(board.locator('.river-tile--coach')).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await expect(board.locator('.river-tile--coach [data-code="p4"]')).toHaveCount(1);
+  }
+  await expect(page.getByTestId('human-river').locator('.river-tile')).toHaveCount(8);
+});
+
+test('the worker estimates paired outcomes before and after the same decision', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The extended worker job is exercised once on desktop.');
+  test.setTimeout(105_000);
+  await page.goto('./#practice');
+  const board = decisionBoard(page);
+  await board.getByRole('button', { name: '候補を比較', exact: true }).click();
+  const panel = page.locator('.coach-panel');
+  const estimate = panel.getByRole('region', { name: '推定局収支' });
+  await expect(estimate.getByRole('heading', { name: /収支スコア.*0〜100/ })).toBeInViewport();
+  await expect(estimate.getByText('収支スコア未試算', { exact: false })).toBeVisible();
+  await panel.getByRole('button', { name: /四筒.*テンパイ.*最大4枚/ }).click();
+  await estimate.getByRole('button', { name: '試算（128局）', exact: true }).click();
+  await estimate.getByRole('button', { name: '試算を取り消す' }).click();
+  await expect(estimate.getByText('試算を取り消しました。')).toBeVisible();
+  const balances = estimate.getByRole('list', { name: '候補ごとの収支期待値' });
+  await estimate.getByRole('button', { name: '試算（128局）', exact: true }).click();
+  await expect(estimate.getByText('共通の仮想局 · 128局')).toBeAttached({ timeout: 14_000 });
+  await expect(balances.locator('[data-score]')).toHaveCount(2);
+  await estimate.getByRole('button', { name: '精密解析（4,096局）' }).click();
+  await expect(estimate.getByText(/試算中 .*\/4,096局/)).toBeVisible();
+  await expect(estimate.getByText('共通の仮想局 · 128局')).toBeAttached();
+  await estimate.getByRole('button', { name: '試算を取り消す' }).click();
+  await expect(estimate.getByText('共通の仮想局 · 128局')).toBeAttached();
+  await estimate.getByRole('button', { name: '追加解析（1,024局）' }).click();
+  await expect(estimate.getByText('共通の仮想局 · 1,024局')).toBeAttached({ timeout: 65_000 });
+  await expect(balances.getByRole('listitem')).toHaveCount(2);
+  const values = await balances.locator('[data-estimate-balance]').evaluateAll(items => items.map(item => {
+    const data = (item as HTMLElement).dataset;
+    return { gain: Number(data.gain), loss: Number(data.loss), net: Number(data.net),
+      score: Number(data.score), low: Number(data.scoreLow), high: Number(data.scoreHigh) };
+  }));
+  expect(values.every(({ gain, loss, net }) => gain >= 0 && loss >= 0 && gain - loss === net)).toBe(true);
+  expect(values.every(({ score, low, high }) => 0 <= low && low <= score && score <= high && high <= 100)).toBe(true);
+  const range = estimate.locator('.estimate-range').first();
+  await expect(range).toHaveAttribute('aria-label', /約95％の区間/);
+  const description = await range.getAttribute('aria-label');
+  await expect(board).toHaveAttribute('data-decision-id', 'practice-east1-south-nine');
+  await board.locator('button[data-tile-id]:has([data-code="p4"])').click();
+  const result = page.getByRole('dialog', { name: '練習結果' });
+  await result.getByText('この対局の一手を試算する', { exact: true }).click();
+  await result.getByRole('button', { name: '追加解析（1,024局）' }).click();
+  await expect(result.locator('.estimate-range').first()).toHaveAttribute('aria-label', description!);
+});
+
+test('a chee can be reconsidered without advancing the game', async ({ page, isMobile }) => {
   await startEast(page, isMobile);
   const pick = (locator: Locator) => activate(locator, isMobile);
   for (let turn = 0; turn < 2; turn++) {
     const id = await enabledTiles(page).first().getAttribute('data-tile-id');
     const tile = page.locator(`button[data-tile-id="${id}"]`);
-    await pick(tile);
     await pick(tile);
   }
   const chi = page.locator('.action-chip--chi').first();
@@ -358,8 +413,7 @@ test('riichi and damaten can be compared without declaring riichi', async ({ pag
   await startEast(page, isMobile, 611);
   const pick = (locator: Locator) => activate(locator, isMobile);
   await pick(page.getByRole('button', { name: '立直', exact: true }));
-  await pick(enabledTiles(page).first());
-  await pick(page.getByRole('button', { name: '打牌を比較', exact: true }));
+  await pick(page.getByRole('button', { name: '候補を比較', exact: true }));
   const panel = page.locator('.coach-panel');
   await expect(panel.getByRole('heading', { name: '立直とダマ' })).toBeAttached();
   await expect(panel.getByRole('heading', { name: 'ダマ', exact: true })).toBeAttached();
@@ -367,10 +421,10 @@ test('riichi and damaten can be compared without declaring riichi', async ({ pag
   await expect(panel).toContainText('1,000点');
   await expect(page.getByTestId('human-river').locator('.river-tile')).toHaveCount(0);
   await pick(panel.getByRole('button', { name: '助言を閉じる' }));
-  await expect(page.locator('.action-chip--confirm')).toBeEnabled();
+  await expect(page.getByRole('button', { name: '立直をやめる', exact: true })).toBeEnabled();
 });
 
-test('learning mode can select and confirm using only the keyboard', async ({ page, isMobile }) => {
+test('the keyboard can focus and discard a tile with one press of Enter', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Keyboard navigation is checked in the desktop project.');
   await openFromEast(page);
   await startDialog(page).getByRole('button', { name: '四人東風を始める' }).focus();
@@ -381,8 +435,6 @@ test('learning mode can select and confirm using only the keyboard', async ({ pa
   await page.keyboard.press('ArrowRight');
   await expect(tiles.nth(1)).toBeFocused();
   const river = page.getByTestId('human-river').locator('.river-tile');
-  await page.keyboard.press('Enter');
-  await expect(tiles.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(river).toHaveCount(0);
   await page.keyboard.press('Enter');
   await expect(river).toHaveCount(1);
@@ -398,12 +450,11 @@ test('continuous play reaches the final ranking and can reopen the result', asyn
   });
   await openFromEast(page);
   const start = startDialog(page);
-  const normalMode = start.getByRole('button', { name: /^通常操作/ });
-  if (!(await normalMode.isVisible())) await start.getByText('対局設定', { exact: true }).click();
-  await normalMode.click();
   await start.getByRole('button', { name: '四人東風を始める' }).click();
   const ranking = page.getByRole('list', { name: '最終順位' });
-  const next = page.getByRole('button', { name: '次局へ' });
+  // The previous result may still be visible while its transition is being
+  // saved. Do not queue a second click on a disabled button about to unmount.
+  const next = page.getByRole('button', { name: '次局へ', exact: true }).and(page.locator(':enabled'));
   const win = page.locator('button.action-chip--ron:enabled, button.action-chip--tsumo:enabled');
   const pass = page.locator('button.action-chip--pass:enabled');
   const discard = page.locator('button[data-tile-id]:enabled');
@@ -416,6 +467,7 @@ test('continuous play reaches the final ranking and can reopen the result', asyn
     if (await ranking.isVisible()) break;
     if (await next.isVisible()) {
       await next.click();
+      await expect(next).toHaveCount(0);
       rounds++;
     } else if (await win.count()) {
       await win.first().click();

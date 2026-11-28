@@ -34,6 +34,14 @@ export interface PlayerView {
 }
 
 export type ActionKind = 'discard' | 'riichi' | 'chi' | 'pon' | 'kan' | 'ron' | 'tsumo' | 'pass' | 'abort';
+export type EstimateWindow = 'draw' | 'discard' | 'after-call' | 'kan';
+
+/** Public events only. Other seats' draws have no tile code. */
+export type PublicEvent =
+  | { type: 'draw'; seat: Seat; code?: string; replacement?: boolean }
+  | { type: 'discard'; seat: Seat; code: string; drawn: boolean; riichi: boolean }
+  | { type: 'meld' | 'kan'; seat: Seat; meld: string }
+  | { type: 'dora'; code: string };
 
 export interface Action {
   id: string;
@@ -52,12 +60,47 @@ export interface Decision {
   /** The public discard or tile involved in a call window. */
   offered?: Tile;
   from?: Seat;
+  window?: EstimateWindow;
+}
+
+export type ScoredYaku = { name: string } & ({ han: number } | { yakuman: number });
+
+export interface WinSettlement {
+  winner: Seat;
+  from: Seat | null;
+  hand: Tile[];
+  melds: Tile[][];
+  uraIndicators: string[];
+  yaku: ScoredYaku[];
+  fu?: number;
+  han?: number;
+  limit?: string;
+  handPoints: number;
+  honbaPoints: number;
+  depositPoints: number;
+  /** Core result amounts mapped from round wind to permanent seat. */
+  delta: Scores;
+}
+
+export interface RoundSettlement {
+  roundWind: Seat;
+  round: number;
+  seatsByWind: [Seat, Seat, Seat, Seat];
+  /** Scores immediately before payout, after any riichi deposits. */
+  before: Scores;
+  after: Scores;
+  delta: Scores;
+  riichiPaid: Scores;
+  wins: WinSettlement[];
+  /** Only a regular wall exhaustion publishes a tenpai/noten distinction. */
+  tenpai?: Seat[];
 }
 
 export interface RoundResult {
   title: string;
   details: string[];
   delta: Scores;
+  settlement: RoundSettlement;
 }
 
 export interface FinalResult {
@@ -81,6 +124,7 @@ export interface MatchView {
   decision: Decision | null;
   /** Own same-turn / riichi furiten state, never another seat's. */
   ronRestricted?: boolean;
+  publicEvents?: PublicEvent[];
   result: RoundResult | null;
   final: FinalResult | null;
 }

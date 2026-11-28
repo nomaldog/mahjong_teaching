@@ -1,0 +1,394 @@
+/* A readout on the felt, not another layer of controls. */
+.live-coach {
+  --live-muted: #b1d2d6;
+  --live-focus: #f4cf83;
+  --live-efficiency: #8edbea;
+  --live-safety: #a4ead0;
+  position: absolute;
+  z-index: 8;
+  top: var(--coach-top);
+  right: var(--coach-right);
+  width: var(--coach-span);
+  padding: .29em .44em;
+  border: var(--coach-line) solid #86c9d45e;
+  border-radius: .45em;
+  background: #102a38f5;
+  color: #effafa;
+  box-shadow: 0 .2em .95em #0617207a;
+  font-size: var(--coach-type);
+  line-height: 1.24;
+  pointer-events: none;
+}
+
+.live-coach *,
+.live-coach__candidate {
+  min-inline-size: 0;
+}
+
+.live-coach__header {
+  display: flex;
+  align-items: baseline;
+  gap: .08em .25em;
+}
+
+.live-coach__header h2 {
+  margin: 0;
+  color: #b7eaf0;
+  font-size: 1.1em;
+  font-weight: 800;
+}
+
+.live-coach__header > span {
+  color: var(--live-muted);
+  font-size: .86em;
+}
+
+.live-coach__header .live-coach__legend {
+  margin-inline-start: auto;
+  font-size: .75em;
+  white-space: nowrap;
+}
+
+.live-coach__header .live-coach__call-hint { display: none; }
+
+.live-coach__upper {
+  /* The common legend keeps each number readable on a small card. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.live-coach__message {
+  margin: .15em 0 .24em;
+  font-size: .93em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.live-coach__rows {
+  display: grid;
+  gap: .12em;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.live-coach__candidate {
+  --live-row-color: var(--live-muted);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(4.7em, auto) minmax(0, 1fr) minmax(4.4em, auto);
+  align-items: center;
+  gap: .18em;
+  padding: .10em .25em;
+  border: var(--coach-line) solid #86c9d43b;
+  border-block-start-color: var(--live-row-color);
+  border-radius: .25em;
+  background: #1b3a48;
+}
+
+.live-coach__candidate[data-live-role="focus"] {
+  --live-row-color: var(--live-focus);
+}
+
+.live-coach__candidate:is([data-live-role="efficiency"], [data-live-role="call"]) {
+  --live-row-color: var(--live-efficiency);
+}
+
+.live-coach__candidate[data-live-role="alternative"] {
+  --live-row-color: #bfdce9;
+}
+
+.live-coach__candidate:is([data-live-role="safety"], [data-live-role="pass"]) {
+  --live-row-color: var(--live-safety);
+}
+
+.live-coach__role {
+  color: var(--live-row-color);
+  font-size: .85em;
+  font-weight: 750;
+}
+
+.live-coach__role-short { display: none; }
+
+.live-coach__choice {
+  display: flex;
+  align-items: center;
+  gap: .2em;
+}
+
+.live-coach__choice strong {
+  font-size: 1em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.mahjong-board .live-coach .mj-tile {
+  --tile-w: .82em;
+  border-width: 0 var(--coach-line) calc(var(--tile-w) * .09);
+  border-radius: .12em;
+  box-shadow: 0 .05em .05em #05131c80;
+}
+
+.live-coach__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 .17em;
+  color: #daeeee;
+  font-variant-numeric: tabular-nums;
+  font-size: .83em;
+}
+
+.live-coach__count {
+  white-space: nowrap;
+}
+
+.live-coach__count b {
+  color: var(--live-row-color);
+  font-size: 1.17em;
+  margin-inline: .05em;
+}
+
+.live-coach__track {
+  position: absolute;
+  inset: auto .24em .05em;
+  display: block;
+  height: .15em;
+  border-radius: .1em;
+  background: #0e2935;
+}
+
+.live-coach__track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--live-row-color);
+}
+
+.live-coach__wait {
+  display: flex;
+  align-items: center;
+  gap: .24em;
+  margin-block-start: .3em;
+}
+
+.live-coach__wait-label {
+  display: grid;
+  flex: none;
+  color: #e9fafa;
+  font-size: .9em;
+  line-height: 1.15;
+}
+
+.live-coach__more {
+  color: var(--live-muted);
+  font-size: .84em;
+}
+
+.live-coach__wait ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .12em .17em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.live-coach__wait li {
+  display: flex;
+  align-items: center;
+  padding-inline-end: .1em;
+  gap: .1em;
+  border-radius: .16em;
+  background: #294a56;
+  color: #e6fafb;
+  font-size: .82em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-coach__more {
+  flex: none;
+}
+
+/* Three comparisons use the room that one shared wait-strip otherwise takes. */
+.live-coach__rows:has(.live-coach__candidate:nth-child(3)) ~ .live-coach__wait { display: none; }
+
+.hand-tile[data-coach-badge="efficiency"] { --hand-tag: #83d9ed; }
+.hand-tile[data-coach-badge="safety"] { --hand-tag: #9ce7bb; }
+.hand-tile[data-coach-badge="combined"] { --hand-tag: #e6d591; }
+
+.mahjong-board .hand-tile[data-coach-badge]:not(.is-selected):not(:disabled) .mj-tile {
+  outline: var(--coach-line) solid var(--hand-tag);
+  outline-offset: calc(-1 * var(--coach-line));
+}
+
+.live-hand-tag {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(100% - .1em);
+  display: grid;
+  place-items: center;
+  min-width: 1.3em;
+  padding: .15em .19em;
+  border: var(--coach-line) solid #12323e;
+  border-radius: .24em;
+  background: var(--hand-tag);
+  color: #16323d;
+  transform: translateX(-50%);
+  font-size: var(--coach-badge-type);
+  font-weight: 850;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.hand-tile.is-selected .live-hand-tag {
+  border-color: #907033;
+  box-shadow: 0 1px 4px #06131f61;
+}
+
+@media (orientation: portrait) {
+  .live-coach {
+    top: auto;
+    bottom: calc(var(--action-bottom) + 3.5rem);
+    padding: .17em .35em .23em;
+    line-height: 1.18;
+  }
+
+  .live-coach__header--call h2,
+  .mahjong-board .table-action-hint--in-live { display: none; }
+  .live-coach__header--call .live-coach__call-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: .25em;
+    color: #edf9fa;
+    font-size: .82em;
+    font-weight: 750;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 430px) {
+  .live-coach {
+    bottom: calc(var(--action-bottom) + 3.25rem);
+    left: calc(var(--edge-left) + var(--back-w) * 1.32 + 2px);
+    right: calc(var(--edge-right) + var(--back-w) * 1.32 + 2px);
+    width: auto;
+  }
+
+  /* A tag outside a lower-row tile would cover the row above it. */
+  .human-hand .live-hand-tag {
+    right: 1px;
+    bottom: 1px;
+    left: auto;
+    transform: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 499px),
+  (orientation: landscape) and (pointer: coarse) {
+  .live-coach {
+    /* A readable, lighter summary when physical targets cannot scale down. */
+    top: calc(var(--coach-trigger-top) + var(--coach-target) + .3rem);
+    right: var(--edge-right);
+    width: min(19rem, calc(100% - var(--left-inset) - var(--table-u) * 1430 - var(--edge-right)));
+  }
+}
+
+/* On narrow screens the in-play strip is just the comparison. The same
+   full wait list and explanation are available on opening the details. */
+@media (orientation: portrait),
+  (orientation: landscape) and (max-height: 499px),
+  (orientation: landscape) and (pointer: coarse) {
+  .live-coach__header h2 { font-size: .87em; }
+  .live-coach__message {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .live-coach__wait { display: none; }
+  .live-coach__header { margin-block-end: .15em; }
+  .live-coach__rows {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: .25em;
+  }
+  .live-coach__candidate {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-inline: .21em;
+    gap: .08em .11em;
+  }
+  .live-coach__role { font-size: .78em; }
+  .live-coach__candidate[data-live-role="pass"] .live-coach__choice,
+  .live-coach__candidate[data-live-role="call"] .live-coach__role,
+  .live-coach__role-full { display: none; }
+  .live-coach__role-short { display: inline; }
+  .live-coach__candidate[data-live-role="pass"] .live-coach__role { font-size: .94em; }
+  .live-coach__metrics {
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+    font-size: .84em;
+    white-space: nowrap;
+  }
+  .mahjong-board .live-coach .mj-tile { display: none; }
+}
+
+@media (orientation: landscape) and (max-width: 670px) {
+  .live-coach__header h2 { font-size: .73em; }
+  .live-coach__header .live-coach__legend { font-size: .61em; }
+  .live-coach__rows { grid-auto-flow: row; }
+  .live-coach__candidate { grid-template-columns: auto minmax(0, 1fr); }
+  .live-coach__metrics { grid-column: 1 / -1; }
+}
+
+@media (orientation: landscape) and (min-width: 550px) and (max-height: 480px) {
+  /* Put the compact summary in the open lane opposite the action tray. */
+  .live-coach {
+    inset: auto auto calc(var(--action-bottom) - 2px) calc(var(--left-inset) + var(--table-u) * 325);
+    width: calc(var(--table-u) * 510);
+    padding: 1px 4px;
+  }
+
+  .live-coach__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .live-coach__header { height: 14px; margin-bottom: 1px; line-height: 1; flex-wrap: nowrap; }
+  .live-coach__header h2 { font-size: 12px; flex-shrink: 0; }
+  .live-coach__header .live-coach__legend { font-size: 10px; white-space: nowrap; }
+
+  .live-coach__candidate {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 17px;
+    padding: 0 3px;
+    line-height: 1;
+  }
+
+  .live-coach__choice strong { font-size: 14px; }
+  .live-coach__metrics { margin-left: auto; font-size: 12px; }
+  .live-coach__track { display: none; }
+}
+
+@media (orientation: landscape) and (min-width: 550px) and (max-width: 600px) and (max-height: 480px) {
+  .live-coach__rows { gap: 0; }
+  .live-coach__header { margin-bottom: 0; }
+  .live-coach__header h2 { display: none; }
+}
+
+@media (forced-colors: active) {
+  .live-coach__candidate,
+  .live-hand-tag { border: 1px solid ButtonText; }
+  .live-coach__track > span { background: Highlight; }
+}

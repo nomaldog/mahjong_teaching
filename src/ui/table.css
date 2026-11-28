@@ -18,10 +18,16 @@
   --river-gap: clamp(1px, 0.2vw, 3px);
   --river-distance: clamp(9px, 1.4dvh, 15px);
   --back-w: clamp(12px, min(2vw, 2.95dvh), 24px);
+  --back-gap: clamp(1px, 0.19vw, 3px);
   --hand-w: clamp(27px, min(5.35vw, 9.4dvh), 78px);
   --hand-height: max(44px, calc(var(--hand-w) * 1.32));
-  --hand-bottom: max(15px, env(safe-area-inset-bottom));
-  --action-bottom: calc(var(--hand-bottom) + var(--hand-height) + 23px);
+  --hand-gap: clamp(1px, 0.27vw, 4px);
+  --draw-gap: clamp(5px, 0.9vw, 14px);
+  --hand-select-lift: -8px;
+  --hand-hover-lift: -4px;
+  --hand-stack-height: var(--hand-height);
+  --hand-bottom: calc(env(safe-area-inset-bottom) + 32px);
+  --action-bottom: calc(var(--hand-bottom) + var(--hand-stack-height) + 23px);
   --edge-left: max(12px, env(safe-area-inset-left));
   --edge-right: max(12px, env(safe-area-inset-right));
   --edge-top: max(12px, env(safe-area-inset-top));
@@ -76,7 +82,6 @@
 }
 
 .table-dora > div,
-.opponent-hand,
 .melds,
 .meld {
   display: flex;
@@ -370,7 +375,11 @@
 .opponent-hand {
   position: absolute;
   z-index: 2;
-  gap: clamp(1px, 0.19vw, 3px);
+  /* A draw or call changes the number of backs, not their anchor. */
+  display: grid;
+  width: max-content;
+  grid-template-columns: repeat(14, var(--back-w));
+  column-gap: var(--back-gap);
 }
 
 .opponent-hand .mj-tile {
@@ -415,8 +424,9 @@
 }
 
 .melds--self {
+  --meld-w: clamp(12px, 3.8vw, 17px);
   right: var(--edge-right);
-  bottom: calc(var(--hand-bottom) + 4px);
+  bottom: calc(env(safe-area-inset-bottom) + 3px);
 }
 
 .melds--across {
@@ -447,10 +457,16 @@
   position: absolute;
   z-index: 10;
   bottom: var(--hand-bottom);
-  left: 50%;
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(1px, 0.27vw, 4px);
+  left: calc((100% + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+  /* Keep the full footprint even between draws and after calls. Only the
+     real draw gets placed at the end, so no empty slot is interactive. */
+  display: grid;
+  width: max-content;
+  grid-template-columns: repeat(13, var(--hand-w)) calc(var(--hand-w) + var(--draw-gap));
+  grid-template-rows: var(--hand-height);
+  align-items: end;
+  justify-items: start;
+  column-gap: var(--hand-gap);
   transform: translateX(-50%);
   white-space: nowrap;
 }
@@ -475,11 +491,12 @@
   background: transparent;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 120ms ease;
 }
 
 .hand-tile .mj-tile {
   --tile-w: var(--hand-w);
+  pointer-events: none;
+  transition: transform 120ms ease;
 }
 
 .hand-tile:disabled {
@@ -492,15 +509,17 @@
 }
 
 .hand-tile.is-drawn {
-  margin-left: clamp(5px, 0.9vw, 14px);
+  grid-column: 14;
+  grid-row: 1;
+  justify-self: end;
 }
 
 .hand-tile.is-selected {
   z-index: 2;
-  transform: translateY(-8px);
 }
 
 .hand-tile.is-selected .mj-tile {
+  transform: translateY(var(--hand-select-lift));
   border-color: #e9b14b;
   box-shadow: 0 0 0 2px #f6d17c, 0 0 11px #f6d17c8a;
 }
@@ -527,8 +546,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .hand-tile:not(:disabled):not(.is-selected):hover {
-    transform: translateY(-4px);
+  .hand-tile:not(:disabled):not(.is-selected):hover .mj-tile {
+    transform: translateY(var(--hand-hover-lift));
   }
 }
 
@@ -974,14 +993,15 @@
 @media (max-width: 700px) and (orientation: portrait) {
   .mahjong-board {
     --centre-y: 43%;
-    --centre-w: clamp(98px, 31vw, 140px);
+    --centre-w: clamp(114px, 31vw, 140px);
     --centre-h: clamp(65px, 12dvh, 85px);
     --river-w: clamp(13px, min(5vw, 3.6dvh), 24px);
     --river-distance: 6px;
     --back-w: clamp(9px, 2.95vw, 16px);
     --hand-w: max(24px, min(43px, calc((100vw - 23px - env(safe-area-inset-left) - env(safe-area-inset-right)) / 14)));
-    --hand-bottom: max(10px, env(safe-area-inset-bottom));
-    --action-bottom: calc(var(--hand-bottom) + var(--hand-height) + 17px);
+    --hand-gap: 0.5px;
+    --draw-gap: 5px;
+    --action-bottom: calc(var(--hand-bottom) + var(--hand-stack-height) + 17px);
     --edge-left: max(5px, env(safe-area-inset-left));
     --edge-right: max(5px, env(safe-area-inset-right));
     --edge-top: max(6px, env(safe-area-inset-top));
@@ -993,7 +1013,19 @@
   }
 
   .table-seat--self {
-    bottom: calc(var(--action-bottom) + 53px);
+    /* Keep the score on the player shelf, out of both the live readout and the action lane. */
+    bottom: calc(env(safe-area-inset-bottom) + 3px);
+    gap: 4px;
+    padding: 2px 5px;
+  }
+
+  .table-seat--self .seat-name {
+    display: none;
+  }
+
+  .table-seat--self .seat-riichi {
+    position: static;
+    padding: 1px 3px;
   }
 
   .opponent-hand--left,
@@ -1007,14 +1039,17 @@
 
   .table-counters {
     gap: 4px;
+    font-size: 11px;
   }
 
-  .human-hand {
-    gap: 0.5px;
+  .table-turn,
+  .seat-name,
+  .seat-riichi {
+    font-size: 12px;
   }
 
-  .hand-tile.is-drawn {
-    margin-left: 5px;
+  .table-dora {
+    font-size: 14px;
   }
 
   .table-actions {
@@ -1030,46 +1065,40 @@
     gap: 3px;
   }
 
-  .melds--self {
-    bottom: calc(var(--hand-bottom) + var(--hand-height) + 5px);
-  }
-
   .melds--across {
     top: calc(var(--edge-top) + 56px);
     right: var(--edge-right);
     max-width: min(42vw, 145px);
   }
-
-  .mahjong-board:has(.melds--self) {
-    --action-bottom: calc(var(--hand-bottom) + var(--hand-height) + 32px);
-  }
 }
 
 @media (max-width: 351px) and (orientation: portrait) {
   .mahjong-board {
-    --hand-w: clamp(24px, calc((100vw - 23px) / 7), 44px);
-  }
-
-  .mahjong-board:has(.human-hand .hand-tile:nth-child(8)) {
-    --action-bottom: calc(var(--hand-bottom) + 2 * var(--hand-height) + 23px);
+    --hand-w: clamp(24px, calc((100vw - 23px - env(safe-area-inset-left) - env(safe-area-inset-right)) / 7), 44px);
+    --hand-gap: 1px;
+    --hand-row-gap: 4px;
+    --hand-select-lift: -3px;
+    --hand-hover-lift: -2px;
+    --hand-stack-height: calc(2 * var(--hand-height) + var(--hand-row-gap));
+    --action-bottom: calc(var(--hand-bottom) + var(--hand-stack-height) + 17px);
     --centre-y: 36%;
     --river-w: 13px;
   }
 
-  .human-hand:is(:has(.hand-tile:nth-child(8)), .idle-hand) {
-    display: grid;
-    grid-template-columns: repeat(7, var(--hand-w));
-    row-gap: 4px;
-    column-gap: 1px;
+  .human-hand {
+    grid-template-columns: repeat(6, var(--hand-w)) calc(var(--hand-w) + var(--draw-gap));
+    grid-template-rows: repeat(2, var(--hand-height));
+    row-gap: var(--hand-row-gap);
   }
 
-  .mahjong-board:has(.human-hand .hand-tile:nth-child(8)) .melds--self {
-    bottom: calc(var(--hand-bottom) + 2 * var(--hand-height) + 8px);
+  .hand-tile.is-drawn {
+    grid-column: 7;
+    grid-row: 2;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hand-tile,
+  .hand-tile .mj-tile,
   .table-actions .action-chip {
     transition: none;
   }
