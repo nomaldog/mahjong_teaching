@@ -135,6 +135,7 @@ test('the result explains a concrete shape and defense tradeoff before advanced 
   await expect(recap.getByRole('listitem').filter({ hasText: '五筒を切る' })).toContainText('待ち最大8枚');
   await expect(recap).toContainText('五筒は北家の現物と確認できません');
   await expect(recap).toHaveAttribute('data-review-verdict', 'tradeoff');
+  await expect(recap).toHaveAttribute('data-review-emphasis', 'none');
   await expect(recap).toContainText('次に試すこと');
   await expect(recap).not.toContainText('ミス');
 });
@@ -236,6 +237,9 @@ test('a real ron animates to exact settlement totals and separates yaku, hand po
   const netScore = page.getByRole('dialog').locator('[data-result-change]');
   await expect(netScore).toBeInViewport();
   await expect(netScore).toHaveAttribute('data-result-change', '12000');
+  await expect(netScore).toHaveAttribute('data-direction', 'plus');
+  await expect(netScore).toHaveAttribute('data-strength', 'strong');
+  expect(await netScore.evaluate(element => getComputedStyle(element, '::before').animationName)).toBe('own-result-emphasis');
   await expect(netScore.locator('.own-result-score__net')).toContainText('+12,000点');
   await expect(netScore).toContainText('局前25,000点');
   await expect(netScore).toContainText('37,000点');
@@ -262,4 +266,19 @@ test('a real ron animates to exact settlement totals and separates yaku, hand po
   await expect(row.locator('.settlement-score-current')).toHaveText('37,000');
   await expect(settlement.locator('[data-score-seat="2"] .settlement-score-current')).toHaveText('13,000');
   await noUndo(page);
+});
+
+test('an actual loss remains signed and strongly marked without motion when reduced motion is requested', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await start(page, isMobile, 5, true);
+  for (let turn = 1; turn <= 8; turn++) {
+    await activate(enabledHand(page).and(page.locator(`[data-tile-id="hand-0-d${turn}-0"]`)), isMobile);
+  }
+  const result = page.getByRole('dialog', { name: '上家のロン' });
+  const net = result.locator('[data-result-change]');
+  await expect(net).toBeInViewport();
+  await expect(net).toHaveAttribute('data-direction', 'minus');
+  await expect(net).toHaveAttribute('data-strength', 'strong');
+  await expect(net.locator('.own-result-score__net')).toContainText('-8,000点');
+  expect(await net.evaluate(element => getComputedStyle(element, '::before').animationName)).toBe('none');
 });

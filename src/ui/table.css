@@ -1010,6 +1010,10 @@
 }
 
 .own-result-score {
+  --result-accent: #8edbd3;
+  --result-pulse: 0;
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.22fr);
   align-items: center;
@@ -1018,7 +1022,7 @@
   margin: .3rem 0 .68rem;
   padding: .54rem .65rem;
   border: 1px solid #9fcfc64f;
-  border-inline-start: .23rem solid #8edbd3;
+  border-inline-start: .23rem solid var(--result-accent);
   border-radius: .52rem;
   background: #123540;
   line-height: 1.15;
@@ -1062,8 +1066,38 @@
   font-weight: 850;
 }
 
-.own-result-score__net[data-direction="plus"] dd { color: #aaf4cc; }
-.own-result-score__net[data-direction="minus"] dd { color: #ffbeb8; }
+.own-result-score[data-direction="plus"] { --result-accent: #aaf4cc; }
+.own-result-score[data-direction="minus"] { --result-accent: #ffbeb8; }
+.own-result-score[data-strength="subtle"] { --result-pulse: .10; }
+.own-result-score[data-strength="medium"] { --result-pulse: .22; }
+.own-result-score[data-strength="strong"] { --result-pulse: .38; }
+.own-result-score:not([data-direction="neutral"]) .own-result-score__net dd { color: var(--result-accent); }
+.own-result-score:is([data-strength="medium"], [data-strength="strong"]) {
+  border-color: color-mix(in srgb, var(--result-accent) 52%, #163541);
+  border-inline-start-color: var(--result-accent);
+  background: linear-gradient(102deg, color-mix(in srgb, var(--result-accent) 11%, #123540), #123540 55%);
+}
+
+.own-result-score[data-animate]:not([data-strength="none"])::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  border-radius: inherit;
+  background: linear-gradient(102deg, var(--result-accent), transparent 65%);
+  opacity: 0;
+  pointer-events: none;
+  animation: own-result-emphasis .55s ease-out both;
+}
+
+@keyframes own-result-emphasis {
+  from { opacity: var(--result-pulse); }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .own-result-score[data-animate]:not([data-strength="none"])::before { animation: none; }
+}
 .own-result-score__arrow { margin-inline-end: .24em; color: #9fcfc6; font-size: .88rem; }
 .own-result-score--final { display: flex; border-inline-start-color: #e9ce81; }
 .own-result-score--final > div { width: 100%; display: flex; align-items: center; justify-content: space-between; }

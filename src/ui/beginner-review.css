@@ -1,4 +1,5 @@
 .beginner-review {
+  --lesson-accent: #a1d1df;
   margin-block: .65rem;
   padding: .72rem .8rem;
   border: 1px solid #84c6c67a;
@@ -19,11 +20,28 @@
 
 .beginner-review__heading h2 { margin: 0; font-size: 1.04rem; }
 .beginner-review__heading span, .beginner-review__note { color: #b6d2d7; font-size: .78rem; }
-.beginner-review--good { border-color: #75cfa78f; }
-.beginner-review--improve { border-color: #f0c26f9c; }
-.beginner-review--tradeoff { border-color: #84c6c6a8; }
-.beginner-review__headline strong { color: #ffe1a0; }
-.beginner-review--good .beginner-review__headline strong { color: #a9edca; }
+.beginner-review--good { --lesson-accent: #a9edca; border-color: #75cfa78f; }
+.beginner-review--improve { --lesson-accent: #ffd2a3; border-color: #f0c26f9c; }
+.beginner-review--tradeoff { --lesson-accent: #9edce4; border-color: #84c6c6a8; }
+.beginner-review[data-review-emphasis="medium"] {
+  box-shadow: inset 3px 0 color-mix(in srgb, var(--lesson-accent) 60%, transparent);
+}
+.beginner-review[data-review-emphasis="strong"] {
+  box-shadow: inset 4px 0 var(--lesson-accent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--lesson-accent) 11%, #122e3b), #122e3b 55%);
+}
+.beginner-review__headline strong { color: var(--lesson-accent); }
+.beginner-review__verdict {
+  display: inline-block;
+  padding: .06em .38em;
+  margin-inline-end: .45em;
+  border: 1px solid color-mix(in srgb, var(--lesson-accent) 54%, transparent);
+  border-radius: .35em;
+  color: var(--lesson-accent);
+  font-size: .74em;
+  font-weight: 800;
+  vertical-align: baseline;
+}
 .beginner-review__provenance {
   color: #b6d2d7;
   font-size: .78rem;

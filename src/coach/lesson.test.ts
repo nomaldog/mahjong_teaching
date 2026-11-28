@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { createPracticeView } from './practice';
 import { recordReview } from '../estimate/position';
-import { retryChoice, reviewItemsForRound, selectBeginnerLesson } from './lesson';
+import { lessonEmphasis, retryChoice, reviewItemsForRound, selectBeginnerLesson } from './lesson';
 
 function recorded(code: string, assistance?: 'live' | 'hint' | 'none') {
   const view = createPracticeView();
@@ -30,6 +30,7 @@ test('describes a material shape improvement when no riichi threat remains', () 
     verdict: 'improve',
   });
   expect(result?.explanation).toContain('最大4枚増えます');
+  expect(lessonEmphasis(result!)).toBe('medium');
 });
 
 test('does not imply a wider wait is an improvement when it costs a dora', () => {

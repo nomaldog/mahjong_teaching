@@ -16,6 +16,7 @@ import CoachPanel from './CoachPanel';
 import EstimatePanel, { ReviewEstimates } from './EstimatePanel';
 import BeginnerReview from './BeginnerReview';
 import LiveCoach from './LiveCoach';
+import { pointTone } from './point-tone';
 import Settlement from './Settlement';
 import TenpaiIndicator from './TenpaiIndicator';
 import TileFace, { tileName } from './Tile';
@@ -381,7 +382,7 @@ function ContextActions({ view, riichi, selected, busy, callHint, hintInLive, on
   </div>;
 }
 
-function OwnResultScore({ view }: { view: MatchView }) {
+function OwnResultScore({ view, animate }: { view: MatchView; animate: boolean }) {
   const self = view.players.find(player => player.seat === view.human);
   if (!self) return null;
   if (view.phase === 'match-end') {
@@ -392,10 +393,12 @@ function OwnResultScore({ view }: { view: MatchView }) {
   }
   const change = view.result?.delta[view.human];
   if (change == null) return null;
+  const tone = pointTone(change);
   const deposit = view.result?.settlement.riichiPaid[view.human] ?? 0;
   return <div className="own-result-summary">
-    <dl className="own-result-score" aria-label="あなたの局収支" data-result-change={change}>
-      <div className="own-result-score__net" data-direction={change > 0 ? 'plus' : change < 0 ? 'minus' : 'none'}>
+    <dl className="own-result-score" aria-label="あなたの局収支" data-result-change={change}
+      data-direction={tone.direction} data-strength={tone.strength} data-animate={animate ? '' : undefined}>
+      <div className="own-result-score__net">
         <dt>あなたの増減</dt><dd>{change === 0 ? '±0' : delta(change)}<small>点</small></dd>
       </div>
       <div><dt>局前</dt><dd>{points.format(self.score - change)}<small>点</small></dd></div>
@@ -428,7 +431,7 @@ function ResultDialog({ view, busy, notice, onNext, onHome, review, canUndo, onU
   return <TableDialog kind="result" eyebrow={ended ? '四人東風 終局' : roundLabel(view)} ready={!busy}
     title={ended ? `${selfRank}位で終局` : view.result?.title ?? '局終了'} footer={footer}>
     {notice && <p className="dialog-status" role="status">{notice}</p>}
-    <OwnResultScore view={view} />
+    <OwnResultScore view={view} animate={!focusReview} />
     {!ended && !view.result?.settlement && view.result?.details.length ? <p className="dialog-result-details">{view.result.details.join(' ・ ')}</p> : null}
     {(ended || !view.result?.settlement) && <ol className="dialog-score-list" aria-label={ended ? '最終順位' : '点棒の移動'}>
       {order.map((seat, index) => {

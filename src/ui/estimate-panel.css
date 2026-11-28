@@ -1,16 +1,15 @@
 .estimate-balances { padding: 0; margin: .4em 0; display: grid; gap: .45em; list-style: none; }
 .estimate-balance { padding: .45em .55em; border-radius: .35em; background: #173e4e; }
 .estimate-balance-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .4em; color: #f5fcfd; }
-.estimate-balance-score { color: #ffe0a2; font-size: 1.52em; font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; }
+.estimate-balance-score { color: var(--estimate-point-ink, #f5fcfd); font-size: 1.52em; font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; }
 .estimate-balance-score small { font-size: .52em; color: #d6e9ed; }
 .estimate-balance-range { margin: .15em 0 .32em; color: #c4e0e7; font-size: .81em; }
 .estimate-balance dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: .3em 0 0; gap: .24em .38em; }
 .estimate-balance dl > div { min-width: 0; padding-top: .19em; border-top: 1px solid #a3ccd24a; }
 .estimate-balance dt { color: #c4e0e7; font-size: .77em; }
 .estimate-balance dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.estimate-balance-net dd { font-size: 1.13em; color: #ffebbc; }
-.estimate-balance-gain { color: #a5f4c7; }
-.estimate-balance-loss { color: #ffc1bf; }
+.estimate-balance-net dd { font-size: 1.13em; color: var(--estimate-point-ink, #f5fcfd); }
+.estimate-balance :is(.estimate-balance-gain, .estimate-balance-loss) { color: var(--estimate-point-ink, #f5fcfd); }
 .estimate-balance-net-range, .estimate-balance-detail { color: #c4e0e7; }
 .estimate-balance-net-range { display: block; }
 .estimate-balance-detail { margin-top: .3em; font-size: .82em; }
@@ -58,7 +57,8 @@
 .estimate-actions--budgets button b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .estimate-pairs, .estimate-samples { margin: .4em 0; padding: 0; list-style: none; display: grid; gap: .4em; }
 .estimate-pair, .estimate-samples li { display: grid; gap: .15em; padding: .4em; border-radius: .25em; background: #13323f; }
-.estimate-pair strong, .estimate-hold { color: #f5d482; }
+.estimate-pair strong { color: var(--estimate-point-ink, #f5fcfd); }
+.estimate-hold { color: #f5d482; }
 .estimate-pair-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .08em .4em; }
 .estimate-pair-heading > span { font-size: .89em; font-weight: 700; }
 .estimate-pair-heading strong { font-size: 1.28em; line-height: 1.12; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -67,8 +67,52 @@
 .estimate-range { position: relative; height: .85em; margin-inline: .25em; }
 .estimate-range-zero, .estimate-range-mean, .estimate-range-band { position: absolute; }
 .estimate-range-zero { left: 50%; top: 0; height: 100%; border-left: 1px dashed #b1ccd3; }
-.estimate-range-band { top: 45%; height: 3px; min-width: 2px; background: #98e3e1; }
+.estimate-range-band { top: 45%; height: 3px; min-width: 2px; background: var(--estimate-point-accent, #b7d4db); }
 .estimate-range-mean { top: .12em; width: .6em; height: .6em; border-radius: 50%; background: #e9f5f4; transform: translateX(-50%); }
 .estimate-review label { display: grid; gap: .25em; margin-top: .5em; }
 .estimate-review select { max-width: 100%; width: 100%; }
 .estimate-review summary { cursor: pointer; font-weight: 750; min-height: 32px; }
+
+/* The tint encodes signed points, never rank or odds. Effects do not change a
+   card's footprint and the values remain distinguishable without color. */
+.estimate-panel [data-point-direction="neutral"] {
+  --estimate-point-ink: #f5fcfd;
+  --estimate-point-accent: #b7d4db;
+}
+
+.estimate-panel [data-point-direction="plus"] {
+  --estimate-point-ink: #b4f6d1;
+  --estimate-point-accent: #69e3ad;
+}
+
+.estimate-panel [data-point-direction="minus"] {
+  --estimate-point-ink: #ffc4ce;
+  --estimate-point-accent: #f28fa5;
+}
+
+.estimate-balance { --estimate-card-base: #173e4e; }
+.estimate-pair { --estimate-card-base: #13323f; }
+
+.estimate-panel :is(.estimate-balance, .estimate-pair)[data-point-strength="subtle"] {
+  box-shadow: inset .14em 0 0 color-mix(in srgb, var(--estimate-point-accent) 55%, transparent);
+}
+
+.estimate-panel :is(.estimate-balance, .estimate-pair)[data-point-strength="medium"] {
+  background: color-mix(in srgb, var(--estimate-card-base) 94%, var(--estimate-point-accent));
+  box-shadow: inset .19em 0 0 color-mix(in srgb, var(--estimate-point-accent) 76%, transparent);
+}
+
+.estimate-panel :is(.estimate-balance, .estimate-pair)[data-point-strength="strong"] {
+  background: color-mix(in srgb, var(--estimate-card-base) 89%, var(--estimate-point-accent));
+  box-shadow: inset .24em 0 0 var(--estimate-point-accent);
+  animation: estimate-point-arrival .4s ease-out;
+}
+
+@keyframes estimate-point-arrival {
+  from { box-shadow: inset .24em 0 0 var(--estimate-point-accent), 0 0 .58em color-mix(in srgb, var(--estimate-point-accent) 32%, transparent); }
+  to { box-shadow: inset .24em 0 0 var(--estimate-point-accent), 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .estimate-panel :is(.estimate-balance, .estimate-pair)[data-point-strength="strong"] { animation: none; }
+}

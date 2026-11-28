@@ -1,10 +1,14 @@
 import { useId, useMemo } from 'react';
-import { retryChoice, selectBeginnerLesson } from '../coach/lesson';
+import { lessonEmphasis, retryChoice, selectBeginnerLesson } from '../coach/lesson';
 import type { RehearsalAttempt } from '../coach/rehearsal-log';
 import type { CoachDiscard } from '../coach/types';
 import type { ReviewItem } from '../estimate/types';
 import TileFace, { tileName } from './Tile';
 import './beginner-review.css';
+
+const VERDICT_LABEL = {
+  good: '良かった判断', improve: '見直せる点', tradeoff: '比べるポイント', uncertain: '優劣は保留',
+} as const;
 
 export function describeBeginnerReview(items: ReviewItem[]) {
   return selectBeginnerLesson(items);
@@ -41,12 +45,15 @@ export default function BeginnerReview({ items, reference, onRetry, findLastRehe
   const previousAction = tip.item.position.decision?.actions.find(action => action.id === previous?.actionId);
   const previousTile = tip.item.position.hand.find(tile => tile.id === previousAction?.tileId);
   return <section className={`beginner-review beginner-review--${tip.verdict}`} aria-labelledby={heading}
-    data-review-verdict={tip.verdict}>
+    data-review-verdict={tip.verdict} data-review-emphasis={lessonEmphasis(tip)}>
     <header className="beginner-review__heading">
       <h2 id={heading}>打牌のふり返り</h2>
       <span>{tip.round}・残り{tip.remaining}枚のとき</span>
     </header>
-    <p className="beginner-review__headline"><strong>{tip.headline}</strong></p>
+    <p className="beginner-review__headline">
+      <span className="beginner-review__verdict">{VERDICT_LABEL[tip.verdict]}</span>
+      <strong>{tip.headline}</strong>
+    </p>
     {tip.assistanceLabel && <p className="beginner-review__provenance">{tip.assistanceLabel}</p>}
     {retried && <p className="beginner-review__retry-change">
       <strong>解き直し</strong> 前回は{tileName(retried.previous)}、今回は{tileName(retried.current)}を選びました。

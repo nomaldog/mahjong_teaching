@@ -252,6 +252,16 @@ export function reviewItemsForRound(items: ReviewItem[], round: Pick<ReviewItem[
     position.round === round.round && position.honba === round.honba);
 }
 
+/** Emphasis reflects the concrete teaching comparison, not a rating of the player. */
+export function lessonEmphasis({ verdict, chosen, alternative, safeWind }: BeginnerLesson) {
+  if (verdict === 'tradeoff' || verdict === 'uncertain' || !alternative) return 'none';
+  const shantenGap = Math.abs(chosen.shape.shanten - alternative.shape.shanten);
+  const tilesGap = Math.abs(chosen.shape.total - alternative.shape.total);
+  if (shantenGap >= 2 || (!shantenGap && tilesGap >= 8)) return 'strong';
+  if (shantenGap === 1 || tilesGap >= 4 || safeWind !== null) return 'medium';
+  return 'subtle';
+}
+
 export function retryChoice(reference: ReviewItem | undefined, current: ReviewItem | undefined) {
   if (!reference || !current || reference === current) return null;
   const previous = actionCode(reference, reference.actionId);

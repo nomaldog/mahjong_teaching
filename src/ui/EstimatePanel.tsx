@@ -7,6 +7,7 @@ import type { PinnedPair } from '../estimate/position';
 import { balanceScore, ESTIMATE_VERSION, PRACTICAL_DIFFERENCE, WIDTH_LIMIT } from '../estimate/statistics';
 import { BUDGET_SAMPLES, type Budget, type CandidateEstimate, type EstimatePosition, type EstimateResult,
   type Interval, type PairedDifference, type ReviewItem } from '../estimate/types';
+import { pointTone } from './point-tone';
 import { tileName } from './Tile';
 import './estimate-panel.css';
 
@@ -26,14 +27,28 @@ const intervalText = ({ low, high }: Interval, isLoss = false) => {
 type Job = { key: string; status: 'running' | 'cancelled' | 'failed' | 'done'; n?: number; target?: number;
   result?: EstimateResult; held?: EstimateResult };
 
-function Difference({ pair, labels, pinned = false }: { pair: PairedDifference; labels: Map<string, string>; pinned?: boolean }) {
+function estimateTone(value: number, interval: Interval, available: boolean) {
+  const tone = available && interval.half > 0 && (interval.low > 0 || interval.high < 0)
+    ? pointTone(value, interval)
+    : pointTone(0);
+  return { 'data-point-direction': tone.direction, 'data-point-strength': tone.strength };
+}
+
+function Difference({ pair, labels, allowTone, pinned = false }: {
+  pair: PairedDifference;
+  labels: Map<string, string>;
+  allowTone: boolean;
+  pinned?: boolean;
+}) {
   const { interval, mean } = pair;
-  const direction = interval.low > PRACTICAL_DIFFERENCE ? 1 : interval.high < -PRACTICAL_DIFFERENCE ? -1 : 0;
+  const direction = interval.half <= 0 ? 0
+    : interval.low > PRACTICAL_DIFFERENCE ? 1 : interval.high < -PRACTICAL_DIFFERENCE ? -1 : 0;
   const moreDealIn = direction !== 0 && direction * pair.dealInRateDelta > 0;
   const halfScale = Math.max(500, Math.ceil(Math.max(Math.abs(interval.low), Math.abs(interval.high)) / 500) * 500);
   const percent = (value: number) => 50 + value / halfScale * 50;
   const title = `${labels.get(pair.a)} − ${labels.get(pair.b)}`;
-  return <li className="estimate-pair" data-paired-conclusion={direction === 0 ? 'held' : 'supported'}>
+  return <li className="estimate-pair" data-paired-conclusion={direction === 0 ? 'held' : 'supported'}
+    {...estimateTone(mean, interval, allowTone && direction !== 0)}>
     <div className="estimate-pair-heading">
       <span title={title}>{pinned ? '差し引きの差（A − B）' : title}</span>
       <strong>約{signed(mean)}<small>点</small></strong>
@@ -41,7 +56,7 @@ function Difference({ pair, labels, pinned = false }: { pair: PairedDifference; 
     <>
       <b>{interval.half === 0 ? '試算内で候補差のばらつきが観測されませんでした。'
         : direction === 0 ? '差し引きの優劣は保留'
-        : `差し引きは${labels.get(direction === 1 ? pair.a : pair.b)}方が高め`}</b>
+        : `試算上、差し引きは${labels.get(direction === 1 ? pair.a : pair.b)}方が高め`}</b>
       {interval.half > 0 && <div className="estimate-range" role="img"
         aria-label={`差が0点を基準とする約95％の区間。下限${signed(interval.low)}点、上限${signed(interval.high)}点`}>
         <span className="estimate-range-zero" aria-hidden="true" />
@@ -55,15 +70,21 @@ function Difference({ pair, labels, pinned = false }: { pair: PairedDifference; 
   </li>;
 }
 
-function Balance({ candidate, label }: { candidate: CandidateEstimate; label?: string }) {
+function Balance({ candidate, label, allowTone }: {
+  candidate: CandidateEstimate;
+  label?: string;
+  allowTone: boolean;
+}) {
   const gain = Math.round(candidate.gainMean);
   const loss = Math.round(candidate.lossMean);
   const net = gain - loss;
   const score = balanceScore(candidate.mean);
   const low = balanceScore(candidate.interval.low);
   const high = balanceScore(candidate.interval.high);
+  const lossInterval = { low: -candidate.lossInterval.high, high: -candidate.lossInterval.low, half: candidate.lossInterval.half };
   return <li className="estimate-balance" data-estimate-balance={candidate.id} data-gain={gain} data-loss={loss}
-    data-net={net} data-score={score} data-score-low={low} data-score-high={high}>
+    data-net={net} data-score={score} data-score-low={low} data-score-high={high}
+    {...estimateTone(net, candidate.interval, allowTone)}>
     <div className="estimate-balance-heading">
       <strong>{label}</strong>
       <b className="estimate-balance-score">{score}<small> / 100</small></b>
@@ -73,9 +94,9 @@ function Balance({ candidate, label }: { candidate: CandidateEstimate; label?: s
         : 'この試算では収支にばらつきなし'}
     </p>
     <dl>
-      <div><dt>獲得期待</dt><dd className="estimate-balance-gain">{exact(gain)}</dd>
+      <div><dt>獲得期待</dt><dd className="estimate-balance-gain" {...estimateTone(gain, candidate.gainInterval, allowTone)}>{exact(gain)}</dd>
         {candidate.gainHits === 0 && <small>獲得は未観測</small>}</div>
-      <div><dt>支払い期待</dt><dd className="estimate-balance-loss">{exact(-loss)}</dd>
+      <div><dt>支払い期待</dt><dd className="estimate-balance-loss" {...estimateTone(-loss, lossInterval, allowTone)}>{exact(-loss)}</dd>
         {candidate.lossHits === 0 && <small>支払いは未観測</small>}</div>
       <div className="estimate-balance-net"><dt>差し引き</dt><dd>{exact(net)}</dd></div>
     </dl>
@@ -170,12 +191,13 @@ export default function EstimatePanel({ position, analysis, selectedId, reviewin
   if (candidates.length < 2) return null;
   const result = current?.result;
   const held = current?.held;
+  const allowTone = result?.status === 'complete' && !held && current?.status !== 'failed';
   const pairedList = result && <ul className="estimate-pairs" aria-label="同じ局面条件での候補差">{result.differences.map(pair =>
-    <Difference key={`${pair.a}:${pair.b}`} pair={pair} labels={labels} pinned={!!forcedActionIds} />)}</ul>;
+    <Difference key={`${pair.a}:${pair.b}`} pair={pair} labels={labels} pinned={!!forcedActionIds} allowTone={allowTone} />)}</ul>;
   const prominentPair = result?.differences.length === 1;
   return <section className="estimate-panel" aria-label={forcedActionIds ? '二候補の推定局収支' : '推定局収支'}
     data-estimate-pin-a={pinnedA} data-estimate-pin-b={pinnedB}>
-    <div className="estimate-heading"><h3>収支スコア <small>0〜100</small></h3><span>1局の差し引き</span></div>
+    <div className="estimate-heading"><h3>収支スコア <small>0〜100</small></h3><span>1局の試算</span></div>
     {!result && current?.status !== 'running' && <p className="estimate-note">{[...labels.values()].join(' ／ ')}<br />収支スコア未試算</p>}
     {current?.status === 'running' && <div className="estimate-actions estimate-actions--running">
       <p className="estimate-note" role="status">試算中 {points.format(current.n ?? 0)}/{points.format(current.target ?? 0)}局</p>
@@ -190,7 +212,7 @@ export default function EstimatePanel({ position, analysis, selectedId, reviewin
       <p role="status">共通の仮想局 · {points.format(result.n)}局</p>
       {prominentPair && pairedList}
       <ul className="estimate-balances" aria-label="候補ごとの収支期待値">
-        {result.candidates.map(candidate => <Balance key={candidate.id} candidate={candidate} label={labels.get(candidate.id)} />)}
+        {result.candidates.map(candidate => <Balance key={candidate.id} candidate={candidate} label={labels.get(candidate.id)} allowTone={allowTone} />)}
       </ul>
     </div>}
     {current?.status !== 'running' && <div className="estimate-actions estimate-actions--budgets">
