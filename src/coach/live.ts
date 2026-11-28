@@ -1,5 +1,5 @@
 import type { CoachAnalysis, CoachDiscard, CoachObservation } from './types';
-import type { LiveCue, LiveRow, LiveTileBadge } from './live-types';
+import type { LiveCue, LiveRow, LiveTileBadge, LiveTileMetricsById } from './live-types';
 
 const WINDS = ['東', '南', '西', '北'];
 const speed = (a: CoachDiscard, b: CoachDiscard) =>
@@ -12,6 +12,12 @@ export function liveCue(observation: CoachObservation, analysis: CoachAnalysis, 
   riichiMode?: boolean;
 } = {}): LiveCue | null {
   const { previewId, selectedId, riichiMode } = options;
+  const available = analysis.discards.filter(candidate =>
+    candidate.action.kind === (riichiMode ? 'riichi' : 'discard'));
+  // Rows summarize distinct choices, but the hand needs data for every physical
+  // tile, including identical copies and a separate drawn copy of the same type.
+  const tiles: LiveTileMetricsById = Object.fromEntries(available.flatMap(({ action, shape }) =>
+    action.tileId ? [[action.tileId, { shanten: shape.shanten, total: shape.total }]] : []));
   const selectedCall = analysis.calls.find(candidate => candidate.action.id === selectedId);
   if (observation.decision?.offered || selectedCall) {
     const pass = analysis.calls.find(candidate => candidate.action.kind === 'pass');
@@ -40,12 +46,10 @@ export function liveCue(observation: CoachObservation, analysis: CoachAnalysis, 
           : '見送りなら手牌はそのままです。';
     return {
       context: 'call', message, rows, waits: (selectedCall?.shape ?? called?.shape ?? pass?.shape)?.waits ?? [],
-      mark: null, badges: {},
+      mark: null, badges: {}, tiles,
     };
   }
 
-  const available = analysis.discards.filter(candidate =>
-    candidate.action.kind === (riichiMode ? 'riichi' : 'discard'));
   if (!available.length) return null;
   const order = [...available].sort(speed);
   const attention = available.find(candidate => candidate.action.id === (previewId ?? selectedId));
@@ -94,10 +98,10 @@ export function liveCue(observation: CoachObservation, analysis: CoachAnalysis, 
     message = 'この手番で切れる牌はこの種類だけです。';
   } else {
     message = focus.shape.shanten === 0 ? 'テンパイを保つ候補は待ちを比べます。'
-      : '向聴数、同じなら受け入れを比べます。';
+      : '左を小さく。同じなら右を多く。';
   }
   return {
     context: riichiMode ? 'riichi' : 'discard', message, rows, waits: focus.shape.waits,
-    mark: evidence ? { seat: evidence.seat, riverIds: evidence.riverIds } : null, badges,
+    mark: evidence ? { seat: evidence.seat, riverIds: evidence.riverIds } : null, badges, tiles,
   };
 }

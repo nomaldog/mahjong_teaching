@@ -57,9 +57,9 @@ export default function LiveCoach({ cue, callHint }: { cue: LiveCue; callHint?: 
 
   return <aside className="live-coach" aria-label="リアルタイム助言" data-testid="live-coach" data-live-context={cue.context}>
     <header className={`live-coach__header${callHint != null ? ' live-coach__header--call' : ''}`}>
-      <h2>リアルタイム助言</h2>
+      <h2>{cue.context === 'call' ? '鳴きと見送り' : '打牌候補'}</h2>
       {callHint != null && <span className="live-coach__call-hint">{callHint}</span>}
-      <span className="live-coach__legend">枚数は上限</span>
+      <span className="live-coach__legend" title="左が向聴数、右が見えていない有効牌の上限枚数">テンパイまで｜上限枚数</span>
     </header>
     <p className="live-coach__message" role="status" aria-live="polite">{cue.message}</p>
     {cue.rows.length > 0 && <ul className="live-coach__rows" aria-label="向聴数と、見えていない牌の上限">

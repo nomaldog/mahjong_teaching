@@ -35,7 +35,7 @@ export default function PracticeMatch() {
     }));
   };
   return <GameScreen view={view} levels={NO_CPUS} hasResume={false} busy={false}
-    notice={null} review={review}
+    notice={null} review={review} canUndo={committed.current} onUndo={restart}
     onStart={restart} onResume={restart} onAction={discard} onNext={restart} onHome={restart}
     onLevels={() => {}} onPause={() => {}} practice />;
 }

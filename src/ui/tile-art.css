@@ -1,0 +1,4 @@
+/* Keep the table's own tile shape, thickness and backs. Only the face finish changes. */
+:is(.mahjong-board, .table-dialog) .mj-tile:not(.mj-tile--back) {
+  background: linear-gradient(160deg, #fff 30%, #f4f8f9 100%);
+}

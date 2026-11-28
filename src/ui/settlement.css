@@ -1,0 +1,242 @@
+.table-dialog--result:has(.round-settlement) {
+  width: min(620px, calc(100% - 20px));
+}
+
+.round-settlement {
+  --settlement-gold: #ffe492;
+  --settlement-muted: #bfd9dd;
+  --settlement-divider: #a1c8d33b;
+  display: grid;
+  gap: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.settlement-last-round,
+.settlement-score-panel h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.settlement-winning {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.settlement-win-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 9px 16px;
+  color: #fff4ce;
+  border: 1px solid #e8bd677e;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 4% 12%, #6a4a32, transparent 72%), linear-gradient(100deg, #3d3430, #172d38 76%);
+  animation: settlement-win-in 440ms ease-out both;
+}
+
+.settlement-win-banner h2 {
+  margin: 0;
+  color: var(--settlement-gold);
+  font-size: clamp(38px, 7vw, 56px);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: .045em;
+  text-shadow: 0 2px 0 #20150c, 0 0 18px #ffe49251;
+}
+
+.settlement-winner,
+.settlement-win-total > span {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.settlement-win-total {
+  margin-left: auto;
+  display: grid;
+  justify-items: end;
+  line-height: 1.15;
+}
+
+.settlement-win-total b {
+  color: var(--settlement-gold);
+  font-size: clamp(26px, 6vw, 40px);
+  white-space: nowrap;
+}
+
+.settlement-win-total small {
+  margin-left: .2em;
+  font-size: .48em;
+}
+
+.settlement-hand {
+  display: flex;
+  gap: 5px 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.settlement-hand-group,
+.settlement-ura {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.settlement-hand .mj-tile,
+.settlement-ura .mj-tile {
+  --tile-w: clamp(17px, 5.2vw, 28px);
+}
+
+.settlement-hand-group:has(.mj-tile--sideways) { gap: 3px; }
+
+.settlement-hand .mj-tile.settlement-winning-tile {
+  margin-inline-start: 5px;
+  border-color: #f5d981;
+  box-shadow: 0 0 0 2px #e4bd68, 0 0 12px #f4cd7669;
+}
+
+.settlement-breakdown {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--settlement-divider);
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: #142c38b8;
+  animation: settlement-detail-in 380ms 170ms ease-out both;
+}
+
+.settlement-yaku,
+.settlement-payers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settlement-yaku li,
+.settlement-payers li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 6px;
+  font-size: 14px;
+  line-height: 1.25;
+  border-radius: 4px;
+  background: #284b56;
+}
+
+.settlement-yaku b { color: var(--settlement-gold); }
+.settlement-payers b { color: #ffc4b4; }
+.settlement-payers li[data-discarder] { background: #4a3438; }
+
+.settlement-ura {
+  align-items: center;
+  gap: 4px;
+  color: var(--settlement-muted);
+  font-size: 13px;
+}
+
+.settlement-formula {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  border-top: 1px solid var(--settlement-divider);
+  padding-top: 7px;
+  font-size: 14px;
+}
+
+.settlement-formula div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.settlement-formula dt span {
+  display: inline-block;
+  margin-inline-start: .45em;
+  color: var(--settlement-gold);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.settlement-formula dd {
+  margin: 0;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.settlement-score-panel {
+  display: grid;
+  gap: 6px;
+}
+
+.settlement-score-table {
+  width: 100%;
+  border-spacing: 0 3px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.settlement-score-table :is(th, td) {
+  padding: 6px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.settlement-score-table th:first-child { text-align: left; }
+.settlement-score-table thead th { color: var(--settlement-muted); font-size: 13px; }
+.settlement-score-table tbody tr { background: #183744; }
+.settlement-score-table tbody tr[data-human] { background: #294742; }
+.settlement-score-table tbody th { border-radius: 5px 0 0 5px; }
+.settlement-score-table tbody td:last-child { border-radius: 0 5px 5px 0; }
+.settlement-score-table th b { color: var(--settlement-gold); }
+.settlement-score-table th small { display: block; color: var(--settlement-muted); }
+.settlement-score-table tr[data-sign="plus"] .settlement-change { color: #a6f4c7; }
+.settlement-score-table tr[data-sign="minus"] .settlement-change { color: #ffc0b3; }
+.settlement-score-table tr[data-sign="even"] .settlement-change { color: var(--settlement-muted); }
+
+.settlement-score-panel[data-settled="false"] tr:not([data-sign="even"]) .settlement-score-current {
+  background-color: #39736f4f;
+}
+
+.settlement-score-current {
+  background-color: transparent;
+  transition: background-color 350ms ease;
+}
+
+.settlement-riichi-note {
+  display: grid;
+  margin: 0;
+  color: var(--settlement-muted);
+  font-size: 13px;
+}
+
+@keyframes settlement-win-in {
+  from { opacity: .3; transform: translateY(9px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes settlement-detail-in {
+  from { opacity: .3; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 390px) {
+  .settlement-score-table :is(th, td) { padding: 5px; }
+  .settlement-breakdown { padding: 8px; }
+  .settlement-win-banner { padding: 8px 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settlement-win-banner,
+  .settlement-breakdown { animation: none; }
+  .settlement-score-current { transition: none; }
+}

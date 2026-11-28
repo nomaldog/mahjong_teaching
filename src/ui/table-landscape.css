@@ -528,3 +528,8 @@
     font-size: max(14px, calc(var(--table-u) * 21));
   }
 }
+
+@media (orientation: landscape) and (min-width: 550px) and (max-height: 480px) {
+  /* Reserve a predictable rail for the three-row live advice, regardless of fonts. */
+  .table-river--left { top: calc(var(--centre-y) - var(--table-u) * 26); }
+}

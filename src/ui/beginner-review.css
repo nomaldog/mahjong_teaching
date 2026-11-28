@@ -1,0 +1,49 @@
+.beginner-review {
+  margin-block: .65rem;
+  padding: .72rem .8rem;
+  border: 1px solid #84c6c67a;
+  border-radius: .65rem;
+  background: #122e3b;
+  color: #edf9fa;
+  line-height: 1.48;
+  font-size: .91rem;
+}
+
+.beginner-review__heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .2rem .6rem;
+}
+
+.beginner-review__heading h2 { margin: 0; font-size: 1.04rem; }
+.beginner-review__heading span, .beginner-review__note { color: #b6d2d7; font-size: .78rem; }
+
+.beginner-review__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .38rem;
+  margin: .52rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.beginner-review__choice {
+  flex: 1 1 11rem;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-width: 0;
+  padding: .4rem .5rem;
+  border-radius: .35rem;
+  background: #1d414c;
+}
+
+.beginner-review__choice .mj-tile { --tile-w: 1.32rem; }
+.beginner-review__choice div { min-width: 0; display: grid; }
+.beginner-review__choice small { color: #d0e7e9; font-size: .77rem; }
+.beginner-review__choice span { font-size: .83rem; }
+.beginner-review p { margin: .36rem 0 0; }
+.beginner-review__next { display: grid; }
+.beginner-review__next strong { color: #ffe1a0; }

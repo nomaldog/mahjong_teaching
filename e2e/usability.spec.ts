@@ -34,10 +34,7 @@ async function turn(page: Page, decision: number) {
 }
 
 async function discardFirst(page: Page, touch: boolean) {
-  const id = await enabledHand(page).first().getAttribute('data-tile-id');
-  const tile = hand(page).and(page.locator(`[data-tile-id="${id}"]`));
-  await leftClick(tile, touch);
-  await leftClick(tile, touch);
+  await leftClick(enabledHand(page).first(), touch);
 }
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -127,10 +124,6 @@ test('hand slots and concealed opponents stay put across a discard, draw, and ch
     await expect.poll(faceY).toBeLessThanOrEqual(originalFace.y - 3);
     sameRect((await firstTile.boundingBox())!, originalBounds, 'hover hitbox');
   }
-  await tapAt();
-  await expect(firstTile).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(faceY).toBeLessThanOrEqual(originalFace.y - (isMobile ? 2 : 9));
-  sameRect((await firstTile.boundingBox())!, originalBounds, 'selection hitbox');
   await tapAt();
   await expect(page.getByTestId('human-river').locator('.river-tile')).toHaveCount(1);
   await turn(page, 2);
@@ -222,6 +215,7 @@ test('ordinary alternatives are visible and detail works without first selecting
   const showAll = detail.getByRole('button', { name: /全候補/ });
   if (await showAll.count()) await leftClick(showAll, isMobile);
   await expect(detail.locator('[data-coach-action]')).toHaveCount(14);
+  await expect(enabledHand(page).getByTestId('tile-advice')).toHaveCount(14);
   await requireTargets(enabledHand(page), isMobile ? 44 : 0);
   (await handPositions()).forEach((tile, index) => sameRect(tile, initialHand[index], `with comparison open, slot ${index + 1}`));
   await leftClick(detail.getByRole('button', { name: '助言を閉じる' }), isMobile);
@@ -231,7 +225,7 @@ test('ordinary alternatives are visible and detail works without first selecting
   await expect(page.getByTestId('human-river').locator('.river-tile')).toHaveCount(0);
 });
 
-test('tenpai distance previews the discard without shifting or committing it', async ({ page, isMobile }) => {
+test('the tenpai preview and tile numbers do not move the indicator or commit a discard', async ({ page, isMobile }) => {
   await start(page, isMobile, 611);
   const badge = indicator(page);
   await expect(badge).toHaveAttribute('data-shanten', '0');
@@ -239,24 +233,25 @@ test('tenpai distance previews the discard without shifting or committing it', a
   const initial = await badge.boundingBox();
   const breaksTenpai = hand(page).filter({ has: page.locator('[data-code="m7"]') }).first();
   const keepsTenpai = hand(page).filter({ has: page.locator('[data-code="z4"]') });
+  await expect(breaksTenpai.getByTestId('tile-advice')).toHaveAttribute('data-shanten', '1');
+  await expect(keepsTenpai.getByTestId('tile-advice')).toHaveAttribute('data-shanten', '0');
   if (!isMobile) {
-    // Keyboard focusing an enabled slot must not preview a committed discard.
-    await breaksTenpai.focus();
+    await breaksTenpai.hover();
+    await expect(badge).toHaveAttribute('data-shanten', '1');
+    await expect(badge).toHaveAttribute('data-preview', '');
+    sameRect((await badge.boundingBox())!, initial!, 'tenpai preview');
+    await keepsTenpai.hover();
     await expect(badge).toHaveAttribute('data-shanten', '0');
-    await page.keyboard.press('ArrowRight');
-    await expect(hand(page).filter({ has: page.locator('[data-code="m7"]') }).nth(1)).toBeFocused();
-    await page.keyboard.press('ArrowLeft');
-    await expect(breaksTenpai).toBeFocused();
-    await page.keyboard.press('Enter');
-  } else await breaksTenpai.tap();
-  await expect(breaksTenpai).toHaveAttribute('aria-pressed', 'true');
-  await expect(badge).toHaveAttribute('data-shanten', '1');
-  await expect(badge).toHaveAttribute('data-preview', '');
-  sameRect((await badge.boundingBox())!, initial!, 'tenpai preview');
-  await leftClick(keepsTenpai, isMobile);
-  await expect(keepsTenpai).toHaveAttribute('aria-pressed', 'true');
-  await expect(badge).toHaveAttribute('data-shanten', '0');
-  sameRect((await badge.boundingBox())!, initial!, 'tenpai-preserving preview');
+    sameRect((await badge.boundingBox())!, initial!, 'tenpai-preserving preview');
+    await page.mouse.move(0, 0);
+    await expect(badge).not.toHaveAttribute('data-preview');
+  } else {
+    // On touch, checking the alternatives must not require tapping a tile to discard it.
+    await page.getByRole('button', { name: '候補を比較', exact: true }).tap();
+    await expect(board(page).locator('.coach-panel')).toBeVisible();
+    await expect(badge).toHaveAttribute('data-shanten', '0');
+    sameRect((await badge.boundingBox())!, initial!, 'tenpai indicator after opening the comparison');
+  }
   await expect(page.getByTestId('human-river').locator('.river-tile')).toHaveCount(0);
   await expect(board(page)).toHaveAttribute('data-decision-id', 'd1');
 });
@@ -264,16 +259,23 @@ test('tenpai distance previews the discard without shifting or committing it', a
 test('the compact live summary leaves the active table readable in both orientations', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Checks the touch layouts including a short rotated screen.');
   await page.goto('./#practice');
-  const choice = hand(page).filter({ has: page.locator('[data-code="m2"]') });
-  await choice.tap();
-  await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  // Focus the slower second-man choice without committing it. This creates
+  // three rows (focused choice, speed alternative, safety alternative), the
+  // tallest compact summary and the case that previously overlapped a river.
+  const choice = hand(page).filter({ has: page.locator('.mj-tile[data-code="m2"]') });
+  await page.keyboard.press('Tab');
+  await choice.focus();
+  await expect(choice).toHaveAttribute('data-advice-focus', '');
+  const rows = live(page).locator('[data-live-role]');
+  await expect(rows).toHaveCount(3);
   for (const [width, height] of [[320, 568], [360, 640], [568, 320], [640, 360], [844, 390]]) {
     await page.setViewportSize({ width, height });
     await expect(live(page)).toBeVisible();
+    await expect(rows).toHaveCount(3);
     const covered = await live(page).evaluate(readout => {
       const box = readout.getBoundingClientRect();
       const shouldStayVisible = '.table-centre, .table-seat, .river-tile .mj-tile, .opponent-hand .mj-tile, ' +
-        '.coach-trigger, .table-actions button, .hand-tile, .tenpai-indicator';
+        '.coach-trigger, .table-actions button, .hand-tile, [data-testid="tile-advice"], .tenpai-indicator';
       return Array.from(document.querySelectorAll(shouldStayVisible)).filter(entry => {
         const r = entry.getBoundingClientRect();
         return Math.min(r.right, box.right) - Math.max(r.left, box.left) > 2 &&
@@ -282,7 +284,17 @@ test('the compact live summary leaves the active table readable in both orientat
     });
     expect(covered, `covered at ${width}×${height}`).toEqual([]);
     await requireTargets(enabledHand(page), 44);
+    const advice = enabledHand(page).getByTestId('tile-advice');
+    await expect(advice).toHaveCount(14);
+    const fitted = await advice.evaluateAll(entries => entries.every(entry => {
+      const box = entry.getBoundingClientRect();
+      const slot = entry.closest('button')!.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && box.left >= slot.left - 1 && box.right <= slot.right + 1 &&
+        box.top >= 0 && box.bottom <= window.innerHeight;
+    }));
+    expect(fitted, `tile advice fits each slot at ${width}×${height}`).toBe(true);
   }
+  await expect(page.getByTestId('human-river').locator('.river-tile')).toHaveCount(8);
 });
 
 test('coach typography, anchors, and tenpai display scale with the 16:9 table', async ({ page, isMobile }, testInfo) => {

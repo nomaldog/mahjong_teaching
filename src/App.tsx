@@ -4,7 +4,8 @@ import type { RecordedMatchEngine, RoundWallRecord } from './engine/game';
 import type { Levels, MatchConfig, MatchEvent, MatchView, Seat } from './engine/types';
 import { recordReview } from './estimate/position';
 import type { ReviewItem } from './estimate/types';
-import { appendEvent, claimMatch, hasActiveMatch, openMatches, ownsMatch, readActiveMatch, SaveConflict, startMatch, UnreadableMatch } from './storage/matches';
+import { actionKind, nextUndoIndex, remember, replayMatch } from './replay';
+import { appendEvent, claimMatch, hasActiveMatch, openMatches, ownsMatch, readActiveMatch, SaveConflict, startMatch, truncateEvents } from './storage/matches';
 import type { SavedEvent, SavedMatch } from './storage/matches';
 import GameScreen from './ui/GameScreen';
 
@@ -16,8 +17,12 @@ const CPU_PAUSE = 220;
 interface Session {
   engine: RecordedMatchEngine;
   saved: SavedMatch | null;
+  config: MatchConfig;
+  initialWalls: RoundWallRecord[];
+  events: SavedEvent[];
   wallCount: number;
   review: ReviewItem[];
+  undoIndex: number | null;
 }
 
 function newConfig(levels: Levels): MatchConfig {
@@ -30,38 +35,6 @@ function accepts(view: MatchView, event: MatchEvent): boolean {
   if (event.type === 'next') return view.phase === 'round-end';
   return view.phase === 'playing' && view.decision?.id === event.decisionId &&
     view.decision.actions.some(action => action.id === event.actionId);
-}
-
-function verifyWalls(actual: RoundWallRecord[], expected: RoundWallRecord[]) {
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new UnreadableMatch('Wall replay mismatch');
-}
-
-function remember(items: ReviewItem[], item: ReviewItem | null) {
-  if (item) {
-    items.unshift(item);
-    if (items.length > 32) items.pop();
-  }
-}
-
-async function restore(saved: SavedMatch, events: SavedEvent[]): Promise<{
-  engine: RecordedMatchEngine; levels: Levels; wallCount: number; review: ReviewItem[];
-}> {
-  const engine = createMatch(saved.config);
-  const review: ReviewItem[] = [];
-  let levels = saved.config.levels;
-  verifyWalls(engine.wallsSince(0), saved.initialWalls);
-  let wallCount = saved.initialWalls.length;
-  for (let i = 0; i < events.length; i++) {
-    const { operation, walls } = events[i];
-    if (operation.type === 'action') remember(review, recordReview(engine.view(), operation.actionId));
-    const ok = operation.type === 'engine-step' ? engine.step(operation.step) : engine.apply(operation);
-    if (!ok) throw new UnreadableMatch('Invalid replay action');
-    if (operation.type === 'levels') levels = operation.levels;
-    verifyWalls(engine.wallsSince(wallCount), walls);
-    wallCount += walls.length;
-    if (i % 64 === 63) await new Promise<void>(resolve => setTimeout(resolve, 0));
-  }
-  return { engine, levels, wallCount, review };
 }
 
 export default function App() {
@@ -144,15 +117,15 @@ export default function App() {
 
   useEffect(() => {
     if (!view || view.phase !== 'playing' || view.decision || busy || !visible || paused) return;
+    const scheduled = session.current;
+    if (!scheduled) return;
     const timer = setTimeout(() => {
-      if (blocked.current || locked.current || document.hidden) return;
+      if (session.current !== scheduled || blocked.current || locked.current || document.hidden) return;
       run(async () => {
-        const current = session.current;
-        if (!current) return;
-        if (!current.engine.step()) throw new Error('No CPU action or transition');
-        const step = current.engine.lastStep();
+        if (!scheduled.engine.step()) throw new Error('No CPU action or transition');
+        const step = scheduled.engine.lastStep();
         if (!step) throw new Error('Unrecorded CPU action or transition');
-        if (await save(current, { type: 'engine-step', step })) refresh(view);
+        if (await save(scheduled, { type: 'engine-step', step })) refresh(view);
       });
     }, pause.current);
     return () => clearTimeout(timer);
@@ -186,7 +159,7 @@ export default function App() {
       } catch {
         // Storage failure must not end the session.
       }
-      session.current = { engine, saved, wallCount: initialWalls.length, review: [] };
+      session.current = { engine, saved, config, initialWalls, events: [], wallCount: initialWalls.length, review: [], undoIndex: null };
       if (saved) {
         setHasResume(true);
         announce(saved);
@@ -206,9 +179,9 @@ export default function App() {
           setHasResume(false);
           return;
         }
-        const restored = await restore(record.match, record.events);
+        const restored = await replayMatch(record.match.config, record.match.initialWalls, record.events, record.match.undoFloor);
         const saved = await claimMatch(database.current, record.match);
-        session.current = { engine: restored.engine, saved, wallCount: restored.wallCount, review: restored.review };
+        session.current = { ...restored, saved, config: saved.config, initialWalls: saved.initialWalls, events: record.events };
         setLevels(restored.levels);
         setNotice(null);
         announce(saved);
@@ -237,6 +210,7 @@ export default function App() {
         setNotice(SAVE_ERROR);
       }
     }
+    if (!blocked.current) current.events.push({ operation, walls });
     return !blocked.current;
   }
 
@@ -245,13 +219,43 @@ export default function App() {
     run(async () => {
       const current = session.current;
       if (!current) return;
-      const review = event.type === 'action' ? recordReview(current.engine.view(), event.actionId) : null;
+      const before = current.engine.view();
+      const review = event.type === 'action' ? recordReview(before, event.actionId) : null;
+      const undo = nextUndoIndex(current.undoIndex, current.events.length, event, actionKind(before, event));
       if (!current.engine.apply(event)) throw new Error('Rejected validated action');
       if (await save(current, event)) {
+        current.undoIndex = undo;
         remember(current.review, review);
         if (event.type === 'levels') setLevels(event.levels);
         refresh(view ?? undefined);
       }
+    });
+  }
+
+  function undo() {
+    const current = session.current;
+    if (!current || current.undoIndex === null || blocked.current) return;
+    const checkpoint = current.undoIndex;
+    run(async () => {
+      const events = current.events.slice(0, checkpoint);
+      const restored = await replayMatch(current.config, current.initialWalls, events, checkpoint);
+      const discarded = current.events[checkpoint]?.operation;
+      if (!discarded || actionKind(restored.engine.view(), discarded) !== 'discard') throw new Error('Invalid undo checkpoint');
+      let saved = current.saved;
+      if (saved && database.current) {
+        try {
+          saved = await truncateEvents(database.current, saved, checkpoint);
+        } catch (error) {
+          if (error instanceof SaveConflict) {
+            blocked.current = true;
+            setNotice(CONFLICT);
+          } else setNotice('待ったを保存できませんでした。対局は取り消す前の状態のままです。');
+          return;
+        }
+      }
+      session.current = { ...current, ...restored, saved, events };
+      setNotice(saved ? null : SAVE_ERROR);
+      refresh();
     });
   }
 
@@ -276,6 +280,8 @@ export default function App() {
     busy={busy}
     notice={notice}
     review={session.current?.review}
+    canUndo={session.current?.undoIndex != null && !blocked.current}
+    onUndo={undo}
     onStart={start}
     onResume={resume}
     onAction={(decisionId, actionId) => dispatch({ type: 'action', decisionId, actionId })}
