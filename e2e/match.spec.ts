@@ -275,6 +275,101 @@ test('touch players can cancel riichi after choosing the declaration tile', asyn
   await expect(river).toHaveCount(0);
 });
 
+test('practice comparison shows the two waits and never changes the pending discard', async ({ page, isMobile }, testInfo) => {
+  await page.goto('./#practice');
+  const board = decisionBoard(page);
+  const panel = board.locator('.coach-panel');
+  const ownRiver = page.getByTestId('human-river').locator('.river-tile');
+  const four = board.locator('button[data-tile-id]:has([data-code="p4"])');
+  const pick = (locator: Locator) => activate(locator, isMobile);
+  const initialId = await board.getAttribute('data-decision-id');
+  const initialRiver = await ownRiver.count();
+
+  await pick(board.getByRole('button', { name: '考えるヒント', exact: true }));
+  await expect(panel).toContainText('北家の河');
+  await expect(panel.locator('[data-coach-action]')).toHaveCount(0);
+  await pick(panel.getByRole('button', { name: '助言を閉じる' }));
+
+  await pick(four);
+  await pick(board.getByRole('button', { name: '打牌を比較', exact: true }));
+  await expect(panel.getByRole('button', { name: /四筒.*テンパイ.*最大4枚/ })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /五筒.*テンパイ.*最大8枚/ })).toBeVisible();
+  await checkPlayfield(page, isMobile);
+  await page.screenshot({ path: testInfo.outputPath('practice-comparison.png') });
+  if (isMobile) {
+    const portrait = page.viewportSize()!;
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(panel).toBeVisible();
+    await expect(four).toHaveAttribute('aria-pressed', 'true');
+    await checkPlayfield(page, true);
+    await page.setViewportSize(portrait);
+  }
+
+  await pick(panel.getByRole('button', { name: /五筒.*テンパイ.*最大8枚/ }));
+  await expect(panel.locator('.coach-focused')).toContainText('五筒を切る');
+  await expect(four).toHaveAttribute('aria-pressed', 'true');
+  await expect(ownRiver).toHaveCount(initialRiver);
+  await expect(board).toHaveAttribute('data-decision-id', initialId!);
+
+  await pick(panel.getByRole('button', { name: /全候補/ }));
+  await expect(panel.locator('[data-coach-action]')).toHaveCount(14);
+  await pick(panel.getByRole('button', { name: /四筒.*テンパイ.*最大4枚/ }));
+  await pick(panel.getByRole('button', { name: '北家の河を確認' }));
+  await expect(panel).toHaveCount(0);
+  await expect(board.locator('.river-tile--coach [data-code="p4"]')).toHaveCount(1);
+  await expect(four).toHaveAttribute('aria-pressed', 'true');
+
+  await pick(board.getByRole('button', { name: '四筒を切る', exact: true }));
+  await expect(ownRiver).toHaveCount(initialRiver + 1);
+  await expect(ownRiver.last().locator('[data-code="p4"]')).toHaveCount(1);
+  await expect(board).toHaveCount(0);
+});
+
+test('learning mode can reconsider a chi without advancing the game', async ({ page, isMobile }) => {
+  await startEast(page, isMobile);
+  const pick = (locator: Locator) => activate(locator, isMobile);
+  for (let turn = 0; turn < 2; turn++) {
+    const id = await enabledTiles(page).first().getAttribute('data-tile-id');
+    const tile = page.locator(`button[data-tile-id="${id}"]`);
+    await pick(tile);
+    await pick(tile);
+  }
+  const chi = page.locator('.action-chip--chi').first();
+  await expect(chi).toBeEnabled();
+  const id = await decisionBoard(page).getAttribute('data-decision-id');
+  await pick(page.getByRole('button', { name: '鳴きを比較' }));
+  const panel = page.locator('.coach-panel');
+  await expect(panel.getByRole('button', { name: /見送る/ })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /チー/ })).toBeVisible();
+  await pick(panel.getByRole('button', { name: '助言を閉じる' }));
+  await pick(chi);
+  await expect(page.getByRole('button', { name: 'チーを確定' })).toBeEnabled();
+  await expect(decisionBoard(page)).toHaveAttribute('data-decision-id', id!);
+  await pick(page.getByRole('button', { name: '選び直す' }));
+  await expect(chi).toBeEnabled();
+  await expect(decisionBoard(page)).toHaveAttribute('data-decision-id', id!);
+  await pick(chi);
+  await pick(page.getByRole('button', { name: 'チーを確定' }));
+  await expect(page.locator('.melds--self .meld')).toHaveCount(1);
+  await expect(decisionBoard(page)).not.toHaveAttribute('data-decision-id', id!);
+});
+
+test('riichi and damaten can be compared without declaring riichi', async ({ page, isMobile }) => {
+  await startEast(page, isMobile, 611);
+  const pick = (locator: Locator) => activate(locator, isMobile);
+  await pick(page.getByRole('button', { name: '立直', exact: true }));
+  await pick(enabledTiles(page).first());
+  await pick(page.getByRole('button', { name: '打牌を比較', exact: true }));
+  const panel = page.locator('.coach-panel');
+  await expect(panel.getByRole('heading', { name: '立直とダマ' })).toBeAttached();
+  await expect(panel.getByRole('heading', { name: 'ダマ', exact: true })).toBeAttached();
+  await expect(panel.getByRole('heading', { name: '立直', exact: true })).toBeAttached();
+  await expect(panel).toContainText('1,000点');
+  await expect(page.getByTestId('human-river').locator('.river-tile')).toHaveCount(0);
+  await pick(panel.getByRole('button', { name: '助言を閉じる' }));
+  await expect(page.locator('.action-chip--confirm')).toBeEnabled();
+});
+
 test('learning mode can select and confirm using only the keyboard', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Keyboard navigation is checked in the desktop project.');
   await openFromEast(page);

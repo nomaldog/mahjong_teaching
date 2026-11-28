@@ -399,6 +399,7 @@ class EastMatchEngine implements RecordedMatchEngine {
         score: core.defen[seat] ?? 25000,
         river: (river?._pai ?? []).map((tile, index) => this.riverTile(seat, tile, index)),
         melds: (hand?._fulou ?? []).map((meld, index) => this.meldTiles(seat, meld, index)),
+        meldCodes: seat === this.config.human ? [...(hand?._fulou ?? [])] : undefined,
         concealedCount: handCount(hand),
         riichi: hand?.lizhi ?? false,
       };
@@ -423,6 +424,7 @@ class EastMatchEngine implements RecordedMatchEngine {
         code,
       })),
       decision: this.human?.decision ?? null,
+      ronRestricted: hasRound && !this.players[this.config.human].simple._neng_rong,
       result: this.result,
       final: this.final,
     };
@@ -628,6 +630,7 @@ class EastMatchEngine implements RecordedMatchEngine {
       kind: option.kind,
       tileId,
       tiles: option.meld ? expandTiles(option.meld) : undefined,
+      meld: option.meld,
       label: option.kind === 'discard'
         ? `${prefix}${ACTION_LABEL.discard}`
         : option.kind === 'riichi'

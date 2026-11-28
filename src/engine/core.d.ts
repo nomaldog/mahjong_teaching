@@ -178,8 +178,12 @@ declare module '@kobalab/majiang-core' {
 
   export const Util: {
     xiangting(hand: Shoupai): number;
+    xiangting_yiban(hand: Shoupai): number;
+    xiangting_qidui(hand: Shoupai): number;
+    xiangting_guoshi(hand: Shoupai): number;
     tingpai(hand: Shoupai, evaluator?: (hand: Shoupai) => number): string[];
-    hule(hand: Shoupai, tile: string | null, params: Record<string, unknown>): Record<string, unknown>;
+    hule_param(params?: Record<string, unknown>): Record<string, unknown>;
+    hule(hand: Shoupai, tile: string | null, params: Record<string, unknown>): Record<string, unknown> | undefined;
   };
 
   export function rule(overrides?: CoreRule): CoreRule;

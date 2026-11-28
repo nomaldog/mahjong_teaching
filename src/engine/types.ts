@@ -27,6 +27,8 @@ export interface PlayerView {
   score: number;
   river: Tile[];
   melds: Tile[][];
+  /** The own seat's public melds, including call direction, for shape calculation. */
+  meldCodes?: string[];
   concealedCount: number;
   riichi: boolean;
 }
@@ -38,6 +40,8 @@ export interface Action {
   kind: ActionKind;
   tileId?: string;
   tiles?: string[];
+  /** Core notation for a legal meld made from this seat's known tiles. */
+  meld?: string;
   label: string;
 }
 
@@ -75,6 +79,8 @@ export interface MatchView {
   hand: Tile[];
   dora: Tile[];
   decision: Decision | null;
+  /** Own same-turn / riichi furiten state, never another seat's. */
+  ronRestricted?: boolean;
   result: RoundResult | null;
   final: FinalResult | null;
 }
