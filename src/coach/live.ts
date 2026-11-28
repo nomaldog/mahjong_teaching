@@ -4,11 +4,6 @@ import type { LiveCue, LiveRow, LiveTileBadge } from './live-types';
 const WINDS = ['東', '南', '西', '北'];
 const speed = (a: CoachDiscard, b: CoachDiscard) =>
   a.shape.shanten - b.shape.shanten || b.shape.total - a.shape.total;
-const sameDiscard = (a: CoachDiscard, b: CoachDiscard) => a.code === b.code && a.drawn === b.drawn;
-
-function shapeText(shanten: number) {
-  return shanten === 0 ? 'テンパイ' : shanten < 0 ? '和了形' : `${shanten}向聴`;
-}
 
 /** Assemble teaching cues without ever dispatching or changing the selected action. */
 export function liveCue(observation: CoachObservation, analysis: CoachAnalysis, options: {
@@ -36,13 +31,13 @@ export function liveCue(observation: CoachObservation, analysis: CoachAnalysis, 
     if (!rows.length) return null;
     const missingRon = observation.decision?.actions.some(action => action.kind === 'ron');
     const message = missingRon
-      ? 'ロンできます。見送る場合はフリテンになります。'
+      ? 'ロンできます。見送るとフリテンです。'
       : called?.action.kind === 'kan'
-        ? 'カンのあとの嶺上牌と新しいドラは未確定です。'
+        ? '嶺上牌と新しいドラは未確定です。'
         : called
           ? called.yaku.length ? `${called.action.label}後の役候補：${called.yaku.slice(0, 2).join('・')}。`
-            : `${called.action.label}後の役は未確定。手の速さと和了に必要な役を分けて考えます。`
-          : '見送ると手牌を変えずに進みます。';
+            : `${called.action.label}後の役は未確定です。`
+          : '見送りなら手牌はそのままです。';
     return {
       context: 'call', message, rows, waits: (selectedCall?.shape ?? called?.shape ?? pass?.shape)?.waits ?? [],
       mark: null, badges: {},
@@ -67,9 +62,14 @@ export function liveCue(observation: CoachObservation, analysis: CoachAnalysis, 
     shanten: candidate.shape.shanten, total: candidate.shape.total,
   });
   rows.push(row(focus, 'focus', attention ? '注目中' : '手の速さ'));
-  if (!sameDiscard(faster, focus)) rows.push(row(faster, 'efficiency', '速さの対案'));
-  if (safety && !sameDiscard(safety, focus) && !sameDiscard(safety, faster)) {
+  // 別の実物牌でも、同じ種類の打牌はリアルタイムの対案として重複させない。
+  if (faster.code !== focus.code) rows.push(row(faster, 'efficiency', '速さの対案'));
+  if (safety && safety.code !== focus.code && safety.code !== faster.code) {
     rows.push(row(safety, 'safety', '現物の対案'));
+  }
+  if (rows.length === 1) {
+    const alternative = order.find(candidate => candidate.code !== focus.code);
+    if (alternative) rows.push(row(alternative, 'alternative', riichiMode ? '立直の対案' : '別の打牌'));
   }
   const badges: Record<string, LiveTileBadge> = {};
   if (faster.action.tileId) badges[faster.action.tileId] = 'efficiency';
@@ -82,17 +82,19 @@ export function liveCue(observation: CoachObservation, analysis: CoachAnalysis, 
   if (riichiMode) {
     if (focus.comparison?.furiten) message = 'フリテンです。立直してもロンできません。';
     else if (focus.comparison && !focus.comparison.dama.some(wait => wait.points != null)) {
-      message = 'この待ちではダマでロンできません。立直は供託1,000点です。';
-    } else message = '同じ待ちでも、立直すると役と供託1,000点が加わります。';
+      message = 'ダマでロン不可。立直の供託は1,000点。';
+    } else message = '立直で役と供託1,000点が加わります。';
   } else if (attention && evidence) {
-    message = `${WINDS[evidence.wind]}家への現物で${shapeText(focus.shape.shanten)}。他家の安全は別です。`;
+    message = `${WINDS[evidence.wind]}家の現物。他家の安全は別です。`;
   } else if (attention && threats.length) {
-    message = `${shapeText(focus.shape.shanten)}。立直者への安全は確認できません。`;
+    message = '立直者への安全は確認できません。';
   } else if (evidence) {
-    message = `${WINDS[evidence.wind]}家の現物と、待ち・受け入れの広さを比べます。`;
+    message = `${WINDS[evidence.wind]}家の現物と手の速さを比べます。`;
+  } else if (rows.length === 1) {
+    message = 'この手番で切れる牌はこの種類だけです。';
   } else {
-    message = focus.shape.shanten === 0 ? 'テンパイを保つ候補。待ちの種類と上限を見比べます。'
-      : '先に向聴数、同じなら次に手が進む牌の枚数を比べます。';
+    message = focus.shape.shanten === 0 ? 'テンパイを保つ候補は待ちを比べます。'
+      : '向聴数、同じなら受け入れを比べます。';
   }
   return {
     context: riichiMode ? 'riichi' : 'discard', message, rows, waits: focus.shape.waits,

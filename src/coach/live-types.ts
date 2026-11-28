@@ -1,7 +1,7 @@
 import type { CoachMark, EffectiveTile } from './types';
 
 export type LiveTileBadge = 'efficiency' | 'safety' | 'combined';
-export type LiveRowKind = 'focus' | 'efficiency' | 'safety' | 'pass' | 'call';
+export type LiveRowKind = 'focus' | 'efficiency' | 'safety' | 'alternative' | 'pass' | 'call';
 
 export interface LiveRow {
   kind: LiveRowKind;

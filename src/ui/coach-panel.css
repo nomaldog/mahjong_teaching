@@ -1,34 +1,33 @@
 .mahjong-board {
-  --coach-top: max(
-    calc(var(--edge-top) + 102px),
-    calc(var(--top-inset, 0px) + var(--table-u, 1px) * 180)
-  );
-  --coach-right: max(var(--edge-right), calc(var(--right-inset, 0px) + 12px));
-  --coach-action-clearance: calc(var(--action-bottom) + max(48px, var(--table-u, 1px) * 76) + 10px);
-}
-
-.mahjong-board:has(.table-action-hint) {
-  --coach-action-clearance: calc(var(--action-bottom) + max(88px, var(--table-u, 1px) * 88) + 12px);
-}
-
-.mahjong-board:has(.action-chip:nth-child(4)) {
-  --coach-action-clearance: calc(var(--action-bottom) + max(130px, var(--table-u, 1px) * 128) + 12px);
+  --coach-top: calc(var(--edge-top) + 103px);
+  --coach-right: var(--edge-right);
+  --coach-span: min(30rem, calc(100% - var(--edge-left) - var(--edge-right)));
+  --coach-action-clearance: calc(var(--action-bottom) + 9.7rem);
+  --coach-trigger-top: calc(var(--edge-top) + 63px);
+  --coach-trigger-right: var(--edge-right);
+  --coach-trigger-w: 8.25rem;
+  --coach-type: 1rem;
+  --coach-badge-type: .78rem;
+  --coach-target: 2.75rem;
+  --coach-line: 1px;
 }
 
 .coach-trigger {
   position: absolute;
   z-index: 10;
-  top: calc(var(--coach-top) - 49px);
-  right: var(--coach-right);
-  min-height: 44px;
-  padding: 5px 13px;
-  border: 1px solid #96c9cc80;
-  border-radius: 7px;
+  top: var(--coach-trigger-top);
+  right: var(--coach-trigger-right);
+  width: var(--coach-trigger-w);
+  min-height: var(--coach-target);
+  padding: .25em .4em;
+  border: var(--coach-line) solid #96c9cc80;
+  border-radius: .42em;
   background: #102a39ed;
   color: #e1f3f2;
-  font-size: 14px;
+  font-size: var(--coach-type);
   font-weight: 750;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .coach-trigger:hover,
@@ -44,26 +43,26 @@
   z-index: 10;
   top: var(--coach-top);
   right: var(--coach-right);
-  width: min(400px, max(325px, 32vw), calc(100% - var(--edge-left) - var(--coach-right)));
-  max-height: min(560px, calc(100% - var(--coach-top) - var(--coach-action-clearance)));
+  width: var(--coach-span);
+  max-height: min(36em, calc(100% - var(--coach-top) - var(--coach-action-clearance)));
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid #a8d8d977;
-  border-radius: 9px;
+  border: var(--coach-line) solid #a8d8d977;
+  border-radius: .5em;
   background: #0d2534;
   color: #eef9f8;
-  box-shadow: 0 8px 28px #06161ec7;
-  font-size: 15px;
+  box-shadow: 0 .45em 1.5em #06161ec7;
+  font-size: var(--coach-type);
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
 .mahjong-board .coach-panel .mj-tile {
-  --tile-w: 25px;
-  border-width: 1px;
-  border-bottom-width: 2px;
-  border-radius: 3px;
+  --tile-w: 1.55em;
+  border-width: var(--coach-line);
+  border-bottom-width: calc(var(--tile-w) * .09);
+  border-radius: .18em;
 }
 
 .coach-header {
@@ -71,16 +70,16 @@
   flex: none;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  min-height: 50px;
-  padding: 3px 5px 3px 12px;
-  border-bottom: 1px solid var(--coach-divider);
+  gap: .55em;
+  min-height: var(--coach-target);
+  padding: .12em .25em .12em .65em;
+  border-bottom: var(--coach-line) solid var(--coach-divider);
   background: #153647;
 }
 
 .coach-header h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 1.18em;
   font-weight: 800;
   line-height: 1.25;
 }
@@ -94,11 +93,11 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--coach-target);
+  height: var(--coach-target);
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: .35em;
   background: transparent;
   color: #eefafa;
 }
@@ -108,14 +107,14 @@
 }
 
 .coach-close svg {
-  width: 20px;
-  height: 20px;
+  width: 1.3em;
+  height: 1.3em;
 }
 
 .coach-body {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 11px 12px 13px;
+  padding: .55em .65em .7em;
   overflow: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
@@ -124,15 +123,15 @@
 .coach-question,
 .coach-commit-state,
 .coach-call-yaku {
-  margin: 0 0 8px;
+  margin: 0 0 .4em;
 }
 
 .coach-commit-state {
-  padding: 6px 8px;
-  border-inline-start: 2px solid #f0d58d;
+  padding: .3em .45em;
+  border-inline-start: var(--coach-line) solid #f0d58d;
   background: #213745;
   color: #f3f7f7;
-  font-size: 14px;
+  font-size: .94em;
 }
 
 .coach-commit-state b {
@@ -143,13 +142,13 @@
 .coach-primary,
 .coach-toggle,
 .coach-link {
-  min-height: 44px;
-  padding: 6px 10px;
-  border: 1px solid var(--coach-divider);
-  border-radius: 6px;
+  min-height: var(--coach-target);
+  padding: .3em .55em;
+  border: var(--coach-line) solid var(--coach-divider);
+  border-radius: .35em;
   background: #17394a;
   color: #f0fafa;
-  font-size: 14px;
+  font-size: 1em;
   font-weight: 750;
 }
 
@@ -201,13 +200,13 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 52px;
-  padding: 5px 8px;
-  border: 1px solid var(--coach-divider);
-  border-radius: 6px;
+  min-height: max(var(--coach-target), 2.8em);
+  padding: .27em .45em;
+  border: var(--coach-line) solid var(--coach-divider);
+  border-radius: .35em;
   background: #132e3e;
   color: #edf9fa;
-  font-size: 14px;
+  font-size: .96em;
   line-height: 1.25;
   text-align: start;
 }
@@ -231,7 +230,7 @@
 
 .coach-candidate small {
   color: var(--coach-muted);
-  font-size: 12px;
+  font-size: .86em;
 }
 
 .coach-candidate-stat {
@@ -259,7 +258,7 @@
 
 .coach-focused-heading small {
   color: var(--coach-muted);
-  font-size: 12px;
+  font-size: .86em;
 }
 
 .coach-tradeoff {
@@ -267,7 +266,7 @@
   padding: 6px 8px;
   border-inline-start: 2px solid #80c8c3;
   background: #173646;
-  font-size: 14px;
+  font-size: .94em;
 }
 
 .coach-tradeoff p {
@@ -281,7 +280,7 @@
 .coach-note {
   margin: 6px 0;
   color: var(--coach-muted);
-  font-size: 13px;
+  font-size: .88em;
   line-height: 1.5;
 }
 
@@ -303,14 +302,14 @@
 
 .coach-section-title h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: 1em;
   font-weight: 750;
 }
 
 .coach-section-title span,
 .coach-waits small {
   color: var(--coach-muted);
-  font-size: 13px;
+  font-size: .9em;
 }
 
 .coach-section-title b {
@@ -357,7 +356,7 @@
 
 .coach-risks p {
   margin: 3px 0 1px;
-  font-size: 14px;
+  font-size: .94em;
 }
 
 .coach-riichi-flag,
@@ -366,7 +365,7 @@
   border-radius: 4px;
   background: #213f50;
   color: #d7eff0;
-  font-size: 12px;
+  font-size: .86em;
   font-weight: 750;
 }
 
@@ -396,10 +395,10 @@
 
 .coach-detail summary {
   display: list-item;
-  min-height: 44px;
-  padding: 9px 6px;
+  min-height: var(--coach-target, 2.75rem);
+  padding: .45em .3em;
   color: #ddf5f3;
-  font-size: 14px;
+  font-size: 1em;
   font-weight: 700;
   cursor: pointer;
 }
@@ -420,7 +419,7 @@
 
 .coach-panel .coach-call-tiles .mj-tile,
 .coach-panel .coach-ron-column .mj-tile {
-  --tile-w: 19px;
+  --tile-w: 1.25em;
 }
 
 .coach-ron-grid {
@@ -434,12 +433,12 @@
   padding: 5px;
   border: 1px solid var(--coach-divider);
   border-radius: 4px;
-  font-size: 13px;
+  font-size: .88em;
 }
 
 .coach-ron-column h4 {
   margin: 0;
-  font-size: 14px;
+  font-size: 1.08em;
 }
 
 .coach-ron-column small {
@@ -449,7 +448,7 @@
 .coach-furiten {
   margin: 6px 0;
   color: #ffe3ad;
-  font-size: 14px;
+  font-size: .94em;
 }
 
 .coach-mode-setting {
@@ -490,70 +489,31 @@
   box-shadow: 0 0 0 2px #174d55, 0 0 14px #8ae9dcb0;
 }
 
-@media (orientation: portrait) {
+/* The broad landscape board, advice and type share one reference unit. */
+@media (orientation: landscape) and (min-height: 500px) and (pointer: fine) {
   .mahjong-board {
-    --coach-top: calc(var(--edge-top) + 100px);
-    --coach-action-clearance: calc(var(--action-bottom) + 57px);
-  }
-
-  .coach-panel {
-    width: min(402px, calc(100% - var(--edge-left) - var(--coach-right)));
+    --coach-top: calc(var(--top-inset) + var(--table-u) * 96);
+    --coach-right: calc(var(--right-inset) + var(--table-u) * 370);
+    --coach-span: calc(var(--table-u) * 430);
+    --coach-action-clearance: calc(var(--action-bottom) + var(--table-u) * 120);
+    --coach-trigger-top: calc(var(--top-inset) + var(--table-u) * 29);
+    --coach-trigger-right: calc(var(--right-inset) + var(--table-u) * 265);
+    --coach-trigger-w: calc(var(--table-u) * 218);
+    --coach-type: calc(var(--table-u) * 26);
+    --coach-badge-type: calc(var(--table-u) * 18);
+    --coach-target: calc(var(--table-u) * 60);
+    --coach-line: calc(var(--table-u) * 1.6);
   }
 }
 
-@media (orientation: landscape) and (max-height: 480px) {
-  .mahjong-board,
-  .mahjong-board:has(.table-action-hint),
-  .mahjong-board:has(.action-chip:nth-child(4)) {
-    --coach-top: max(54px, calc(var(--top-inset, 0px) + 54px));
-    --coach-action-clearance: calc(var(--action-bottom) + 53px);
-  }
-
-  .mahjong-board:has(.action-chip:nth-child(5)) {
-    --coach-action-clearance: calc(var(--action-bottom) + 100px);
-  }
-
-  .coach-trigger {
-    top: calc(var(--coach-top) - 49px);
-    right: calc(var(--right-inset, 0px) + var(--table-u, 1px) * 172 + 53px);
-  }
-
-  .coach-panel {
-    right: var(--edge-right);
-    width: min(328px, 45vw);
-  }
-
-  .coach-header {
-    min-height: 44px;
-    padding-block: 0;
-  }
-
-  .coach-body {
-    padding: 7px 8px 10px;
-  }
-
-  .coach-commit-state {
-    margin-bottom: 5px;
-    padding-block: 3px;
-  }
-
-  .coach-candidates {
-    gap: 3px;
-  }
-
-  .coach-candidate {
-    min-height: 44px;
-    padding: 3px 6px;
-    line-height: 1.15;
-  }
-
-  .coach-candidate small {
-    font-size: 11px;
-  }
-
-  .coach-candidate-info,
-  .coach-candidate-stat {
-    gap: 1px;
+@media (orientation: landscape) and (max-height: 499px),
+  (orientation: landscape) and (pointer: coarse) {
+  .mahjong-board {
+    --coach-top: calc(var(--top-inset, 0px) + 55px);
+    --coach-span: min(24rem, 47vw);
+    --coach-action-clearance: calc(var(--action-bottom) + 4rem);
+    --coach-trigger-top: calc(var(--top-inset, 0px) + var(--table-u, 1px) * 93);
+    --coach-trigger-right: calc(var(--right-inset, 0px) + var(--table-u, 1px) * 172 + 52px);
   }
 }
 

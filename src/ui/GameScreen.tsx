@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { analyzeCoach, coachObservation } from '../coach/analyze';
 import { liveCue } from '../coach/live';
 import type { LiveTileBadge } from '../coach/live-types';
+import { tenpaiDistance } from '../coach/shapes';
 import type { CoachMark } from '../coach/types';
 import type { Action, ActionKind, Difficulty, Levels, MatchView, PlayerView, Seat, Tile } from '../engine/types';
 import { estimatePosition } from '../estimate/position';
@@ -10,6 +11,7 @@ import type { ReviewItem } from '../estimate/types';
 import CoachPanel from './CoachPanel';
 import EstimatePanel, { ReviewEstimates } from './EstimatePanel';
 import LiveCoach from './LiveCoach';
+import TenpaiIndicator from './TenpaiIndicator';
 import TileFace, { tileName } from './Tile';
 import './game-screen.css';
 import './table.css';
@@ -260,11 +262,13 @@ function Hand({ tiles, actions, selected, kind, disabled, onPick, onPreview, bad
   </div>;
 }
 
-function ContextActions({ view, riichi, selected, busy, onArm, onChoose, onConfirm, onClear }: {
+function ContextActions({ view, riichi, selected, busy, callHint, hintInLive, onArm, onChoose, onConfirm, onClear }: {
   view: MatchView;
   riichi: boolean;
   selected: Action | null;
   busy: boolean;
+  callHint: ReactNode;
+  hintInLive: boolean;
   onArm: () => void;
   onChoose: (action: Action) => void;
   onConfirm: (action: Action) => void;
@@ -272,16 +276,15 @@ function ContextActions({ view, riichi, selected, busy, onArm, onChoose, onConfi
 }) {
   const decision = view.decision;
   if (!decision) return null;
-  const offered = decision.offered;
   const pendingCall = selected && !selected.tileId ? selected : null;
+  const hint = callHint != null &&
+    <span className={`table-action-hint${hintInLive ? ' table-action-hint--in-live' : ''}`}>{callHint}</span>;
   const riichiAction = decision.actions.some(action => action.kind === 'riichi');
   const options = ACTION_ORDER.filter(kind => kind !== 'riichi')
     .flatMap(kind => decision.actions.filter(action => action.kind === kind));
   if (!options.length && !riichiAction && !selected) return null;
   if (pendingCall) return <div className="table-actions" aria-label="この手番の操作">
-    <span className="table-action-hint">{pendingCall.kind === 'pass'
-      ? '和了を見送るとフリテンになります'
-      : `${pendingCall.label}を選択中`}</span>
+    {hint}
     <div className="table-action-buttons">
       <button type="button" className="action-chip action-chip--cancel" disabled={busy} onClick={onClear}>選び直す</button>
       <button type="button" className="action-chip action-chip--confirm" disabled={busy} onClick={() => onConfirm(pendingCall)}>
@@ -290,10 +293,7 @@ function ContextActions({ view, riichi, selected, busy, onArm, onChoose, onConfi
     </div>
   </div>;
   return <div className="table-actions" aria-label="この手番の操作">
-    {offered && <span className="table-action-hint">
-      <TileFace tile={offered} decorative />
-      {decision.from == null ? tileName(offered.code) : `${NAMES[relative(decision.from, view.human)]}の${tileName(offered.code)}`}
-    </span>}
+    {hint}
     {riichi && !selected && <span className="table-action-hint">宣言牌を選ぶ</span>}
     <div className="table-action-buttons">
       {riichiAction && (riichi || !selected) && <button type="button" disabled={busy} onClick={onArm}
@@ -369,6 +369,9 @@ export default function GameScreen(props: GameScreenProps) {
   const coachMode = canCoach && !menu && mode !== 'closed' ? mode : null;
   const comparison = coachMode === 'compare';
   const live = canCoach && !menu && helpTiming === 'live';
+  const previewDiscardId = selected?.tileId ? selected.id : undefined;
+  const distance = useMemo(() => playing && view ? tenpaiDistance(view, previewDiscardId) : null,
+    [playing, previewDiscardId, view]);
   const wantsAnalysis = comparison || live;
   const observation = useMemo(() => wantsAnalysis && view ? coachObservation(view) : null, [wantsAnalysis, view]);
   const numericPosition = useMemo(() => comparison && view ? estimatePosition(view) : null, [comparison, view]);
@@ -386,6 +389,14 @@ export default function GameScreen(props: GameScreenProps) {
     previewId: preview && preview.decision === decision?.id ? preview.actionId : undefined,
     riichiMode: riichi,
   }) : null;
+  const pendingCall = selected && !selected.tileId ? selected : null;
+  const offered = decision?.offered;
+  const callHint = pendingCall ? pendingCall.kind === 'pass' ? '和了を見送るとフリテンになります' : `${pendingCall.label}を選択中`
+    : offered && view ? <>
+      <TileFace tile={offered} decorative />
+      {decision.from == null ? tileName(offered.code) : `${NAMES[relative(decision.from, view.human)]}の${tileName(offered.code)}`}
+    </> : null;
+  const hintInLive = !!callHint && cue?.context === 'call' && !coachMode;
   const coached = marks && marks.decision === decision?.id ? marks.mark : cue?.mark;
 
   const setPanel = (mode: PanelMode) => {
@@ -486,15 +497,17 @@ export default function GameScreen(props: GameScreenProps) {
         <Hand tiles={view.hand} actions={actions} selected={selected} kind={riichi ? 'riichi' : 'discard'}
           disabled={!decision || busy} onPick={pick} badges={cue?.badges}
           onPreview={id => { if (live) setPreview(decision && id ? { decision: decision.id, actionId: id } : null); }} />
+        {distance && <TenpaiIndicator {...distance} />}
         {playing && <ContextActions view={view} selected={selected} riichi={riichi} busy={busy}
+          callHint={callHint} hintInLive={hintInLive}
           onArm={() => decision && setSelection({ decision: decision.id, riichi: !riichi })}
           onChoose={chooseContext} onConfirm={commit} onClear={() => setSelection(null)} />}
         {canCoach && <button type="button" className="coach-trigger" ref={coachTrigger}
           aria-expanded={!!coachMode} disabled={busy}
-          onClick={() => coachMode ? closeCoach() : setPanel(selected || decision?.offered ? 'compare' : 'question')}>
-          {decision?.offered || selected?.kind === 'kan' ? '鳴きを比較' : selected ? '打牌を比較' : '考えるヒント'}
+          onClick={() => coachMode ? closeCoach() : setPanel(selected || decision?.offered || live ? 'compare' : 'question')}>
+          {decision?.offered || selected?.kind === 'kan' ? '鳴きを比較' : selected ? '打牌を比較' : live ? '候補を比較' : '考えるヒント'}
         </button>}
-        {!!cue && !coachMode && <LiveCoach cue={cue} />}
+        {!!cue && !coachMode && <LiveCoach cue={cue} callHint={hintInLive ? callHint : undefined} />}
         {coachMode && <CoachPanel key={decision?.id} view={view} analysis={analysis} selectedActionId={selected?.id ?? null}
           mode={coachMode} onExplain={() => setPanel('compare')} onClose={closeCoach}
           estimate={numericPosition && analysis && <EstimatePanel position={numericPosition}

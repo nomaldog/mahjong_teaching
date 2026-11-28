@@ -65,6 +65,9 @@ function comparisons(candidates: CoachDiscard[], selected: CoachDiscard | undefi
   add(selected, 'あなたの候補');
   add(attack, '攻撃の対案');
   add(defense, '守備の対案');
+  if (new Set(result.map(candidate => candidate.code)).size < 2) {
+    add(options.find(candidate => !result.some(shown => shown.code === candidate.code)), '別の打牌');
+  }
   return { result, tags, defense };
 }
 

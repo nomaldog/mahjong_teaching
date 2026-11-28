@@ -285,6 +285,9 @@ test('practice comparison shows the two waits and never changes the pending disc
   const initialId = await board.getAttribute('data-decision-id');
   const initialRiver = await ownRiver.count();
 
+  await pick(board.getByRole('button', { name: '対局メニュー' }));
+  await page.getByLabel('卓上の助言').selectOption('manual');
+  await pick(page.getByRole('button', { name: '閉じる', exact: true }));
   await pick(board.getByRole('button', { name: '考えるヒント', exact: true }));
   await expect(panel).toContainText('北家の河');
   await expect(panel.locator('[data-coach-action]')).toHaveCount(0);

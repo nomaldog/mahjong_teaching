@@ -20,13 +20,18 @@
     --centre-h: calc(var(--table-u) * 248);
     --hand-w: calc(var(--table-u) * 104);
     --hand-height: calc(var(--table-u) * 154);
-    --hand-bottom: calc(var(--bottom-inset) + var(--table-u) * 12);
+    --hand-bottom: calc(var(--bottom-inset) + var(--table-u) * 42);
+    --hand-gap: calc(var(--table-u) * 1.5);
+    --draw-gap: calc(var(--table-u) * 16);
+    --hand-select-lift: calc(var(--table-u) * -13);
+    --hand-hover-lift: calc(var(--table-u) * -6);
     --back-w: calc(var(--table-u) * 49);
-    --river-w: calc(var(--table-u) * 74);
-    --river-step: calc(var(--table-u) * 96);
+    --back-gap: var(--table-u);
+    --river-w: calc(var(--table-u) * 56);
+    --river-step: calc(var(--table-u) * 72);
     --river-gap: calc(var(--table-u) * 2);
     --river-distance: calc(var(--table-u) * 12);
-    --action-bottom: calc(var(--bottom-inset) + var(--table-u) * 194);
+    --action-bottom: calc(var(--hand-bottom) + var(--hand-stack-height) + var(--table-u) * 20);
     min-height: 0;
   }
 
@@ -38,21 +43,13 @@
   }
 
   .human-hand {
-    left: calc(var(--left-inset) + var(--table-u) * 940);
-    gap: calc(var(--table-u) * 1.5);
+    left: calc(var(--left-inset) + var(--table-u) * 258);
+    transform: none;
   }
 
   .hand-tile,
   .human-hand .mj-tile {
     height: var(--hand-height);
-  }
-
-  .hand-tile.is-drawn {
-    margin-left: calc(var(--table-u) * 16);
-  }
-
-  .hand-tile.is-selected {
-    transform: translateY(calc(var(--table-u) * -13));
   }
 
   .hand-tile.is-selected .mj-tile {
@@ -108,7 +105,7 @@
   }
 
   .table-turn {
-    font-size: calc(var(--table-u) * 18);
+    font-size: calc(var(--table-u) * 21);
   }
 
   .table-scoreboard {
@@ -194,19 +191,24 @@
 
   .table-river--self,
   .table-river--across {
+    /* Fit the normal four rows between the score display and the action
+       area. An extra row is compact but never resizes earlier discards. */
+    --river-w: calc(var(--table-u) * 37);
+    --river-step: calc(var(--table-u) * 46);
     left: var(--centre-x);
+    grid-template-rows: repeat(4, var(--river-step));
+    grid-auto-rows: calc(var(--table-u) * 31);
   }
 
-  /* The upper wall and the lower controls leave room for two full rows. Keep
-     all later discards visible by fitting three/four rows within that space. */
-  :is(.table-river--self, .table-river--across):has(.river-tile:nth-child(13)) {
-    --river-w: calc(var(--table-u) * 51);
-    --river-step: calc(var(--table-u) * 66);
+  :is(.table-river--self, .table-river--across) .river-tile:nth-child(n + 25) {
+    --river-w: calc(var(--table-u) * 24);
+    --river-step: calc(var(--table-u) * 31);
+    justify-self: center;
   }
 
-  :is(.table-river--self, .table-river--across):has(.river-tile:nth-child(19)) {
-    --river-w: calc(var(--table-u) * 39);
-    --river-step: calc(var(--table-u) * 51);
+  .table-river--self .river-tile:nth-child(n + 25) {
+    /* Leave the confirmation lane clear in unusually long rivers. */
+    transform: translate(calc(var(--table-u) * -248), calc(var(--table-u) * -36));
   }
 
   .table-river--left {
@@ -214,20 +216,12 @@
   }
 
   .table-river--right {
+    top: calc(var(--centre-y) + var(--table-u) * 30);
     left: calc(var(--centre-x) + var(--table-u) * 240);
-  }
-
-  :is(.table-river--left, .table-river--right):has(.river-tile:nth-child(19)) {
-    --river-w: calc(var(--table-u) * 64);
-    --river-step: calc(var(--table-u) * 82);
   }
 
   .table-river .mj-tile {
     height: var(--river-step);
-  }
-
-  .opponent-hand {
-    gap: calc(var(--table-u) * 1);
   }
 
   .opponent-hand .mj-tile {
@@ -267,8 +261,9 @@
   }
 
   .melds--self {
+    --meld-w: calc(var(--table-u) * 25);
     right: calc(var(--right-inset) + var(--table-u) * 72);
-    bottom: calc(var(--hand-bottom) + var(--table-u) * 10);
+    bottom: calc(var(--bottom-inset) + var(--table-u) * 4);
   }
 
   .melds--across {
@@ -413,7 +408,7 @@
     gap: calc(var(--table-u) * 8);
     padding: calc(var(--table-u) * 4) calc(var(--table-u) * 13);
     border-radius: calc(var(--table-u) * 6);
-    font-size: calc(var(--table-u) * 18);
+    font-size: calc(var(--table-u) * 21);
     white-space: nowrap;
   }
 
@@ -463,11 +458,9 @@
     font-size: calc(var(--table-u) * 20);
   }
 }
-
 @media (orientation: landscape) and (pointer: coarse) {
   .mahjong-board {
     --hand-height: max(44px, calc(var(--table-u) * 154));
-    --action-bottom: calc(var(--hand-bottom) + var(--hand-height) + var(--table-u) * 28);
   }
 
   .table-gear,
@@ -485,8 +478,53 @@
   }
 }
 
-@media (orientation: landscape) and (hover: hover) and (pointer: fine) {
-  .hand-tile:not(:disabled):not(.is-selected):hover {
-    transform: translateY(calc(var(--table-u) * -6));
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 480px) {
+  .table-round {
+    font-size: max(16px, calc(var(--table-u) * 38));
+  }
+
+  .table-counters,
+  .table-scoreboard .seat-reading b {
+    font-size: max(12px, calc(var(--table-u) * 28));
+  }
+
+  .table-scoreboard .seat-wind {
+    font-size: max(10px, calc(var(--table-u) * 23));
+  }
+
+  .table-turn {
+    font-size: max(10px, calc(var(--table-u) * 21));
+  }
+
+  .table-actions {
+    /* Touch targets stay tall. Use the lane beside the river instead of
+       covering its later rows with the taller minimum-height buttons. */
+    --chip-gap: calc(var(--table-u) * 14);
+    left: auto;
+    right: calc(var(--right-inset) + var(--table-u) * 270);
+    width: calc(var(--table-u) * 530);
+    justify-items: end;
+    transform: none;
+  }
+
+  .table-actions:has(.action-chip:nth-child(3)) {
+    --chip-w: calc(var(--table-u) * 157);
+    --chip-gap: calc(var(--table-u) * 14);
+  }
+
+  .table-actions .table-action-buttons {
+    justify-content: end;
+    max-height: max(100px, calc(var(--table-u) * 170));
+  }
+
+  .table-actions .action-chip {
+    font-size: max(14px, calc(var(--table-u) * 37));
+  }
+
+  .table-actions .table-action-hint,
+  .table-actions:has(.action-chip:nth-child(5)) .table-action-hint {
+    inset: auto 0 100% auto;
+    transform: none;
+    font-size: max(14px, calc(var(--table-u) * 21));
   }
 }

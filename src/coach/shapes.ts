@@ -13,18 +13,43 @@ type Evaluator = (hand: Shoupai) => number;
 
 const parseMeld = (code: string) => [...code.slice(1)].filter(n => /[0-9]/.test(n)).map(n => code[0] + n);
 const isTerminalOrHonor = (tile: string) => tile.startsWith('z') || /[19]$/.test(tile);
-const ownPlayer = (view: CoachObservation) => view.players.find(p => p.seat === view.human);
+type OwnShape = Pick<CoachObservation, 'human' | 'players' | 'hand' | 'decision'>;
+const ownPlayer = (view: Pick<OwnShape, 'human' | 'players'>) => view.players.find(p => p.seat === view.human);
 
-function fromObservation(view: CoachObservation): Shoupai {
-  const hand = new Majiang.Shoupai(view.hand.map(tile => tile.code));
+function fromObservation(view: OwnShape, except?: string): Shoupai {
+  const hand = new Majiang.Shoupai(view.hand.filter(tile => tile.id !== except).map(tile => tile.code));
   const own = ownPlayer(view);
   // Engine-facing notation retains the red tile, caller direction and type of kan.
   hand._fulou = [...(own?.meldCodes ?? own?.melds.flatMap(meld => {
     if (!meld.length) return [];
     return [meld[0].code[0] + meld.map(tile => tile.code[1] + (tile.called ? '-' : '')).join('')];
   }) ?? [])];
-  hand._zimo = view.hand.find(t => t.drawn)?.code ?? null;
+  hand._zimo = except == null ? view.hand.find(t => t.drawn)?.code ?? null : null;
   return hand;
+}
+
+/** A draw needs a discard to reach its next resting shape. Use only legal discards,
+ * even after a call (kuikae) or when already in riichi (forced tsumogiri). */
+export function tenpaiDistance(view: OwnShape, selectedId?: string): { distance: number; preview: boolean } | null {
+  const own = ownPlayer(view);
+  const count = view.hand.length + 3 * (own?.meldCodes?.length ?? own?.melds.length ?? 0);
+  if (count !== 13 && count !== 14) return null;
+  const actions = view.decision?.actions ?? [];
+  const discards = actions.filter(action => action.kind === 'discard' || action.kind === 'riichi');
+  const selected = count === 14 && selectedId ? discards.find(action => action.id === selectedId) : null;
+  if (selected?.tileId && view.hand.some(tile => tile.id === selected.tileId)) {
+    return { distance: Majiang.Util.xiangting(fromObservation(view, selected.tileId)), preview: true };
+  }
+  if (actions.some(action => action.kind === 'tsumo')) return { distance: -1, preview: false };
+
+  const options = new Map<string, string>();
+  if (count === 14 && discards.length) {
+    const tileIds = new Set(discards.map(action => action.tileId));
+    for (const tile of view.hand) if (tileIds.has(tile.id)) options.set(normalizeTile(tile.code), tile.id);
+  }
+  const distance = options.size === 0 ? Majiang.Util.xiangting(fromObservation(view)) :
+    Math.min(...Array.from(options.values(), id => Majiang.Util.xiangting(fromObservation(view, id))));
+  return { distance, preview: false };
 }
 
 /** One shape decomposition. The numeric shanten/ukeire comes from the core, not these illustrative groups. */

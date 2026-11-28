@@ -1,0 +1,68 @@
+.tenpai-indicator {
+  --indicator-type: 13px;
+  position: absolute;
+  z-index: 6;
+  left: calc(var(--edge-left) + 4px);
+  bottom: calc(var(--hand-bottom) + var(--hand-stack-height, var(--hand-height)) + 6px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  width: 9.8em;
+  height: 4em;
+  padding: .26em .55em .3em;
+  gap: 0 .3em;
+  border: 1px solid #6dd5d276;
+  border-inline-start-width: .24em;
+  border-radius: .6em;
+  background: #102934f5;
+  color: #c6f6f0;
+  font-size: var(--indicator-type);
+  font-weight: 750;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.tenpai-indicator[data-ready] {
+  border-color: #f6d17cbd;
+  color: #ffdf91;
+}
+
+.tenpai-indicator__caption {
+  white-space: nowrap;
+}
+
+.tenpai-indicator[data-ready] .tenpai-indicator__caption {
+  font-size: 1.42em;
+}
+
+.tenpai-indicator__value {
+  font-size: 2.15em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tenpai-indicator__note {
+  grid-column: 1 / -1;
+  min-height: 1em;
+  color: #b7d2da;
+  font-size: 1em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (orientation: landscape) {
+  .tenpai-indicator {
+    --indicator-type: max(11px, calc(var(--table-u) * 22));
+    left: calc(var(--left-inset) + var(--table-u) * 22);
+    bottom: calc(var(--hand-bottom) + var(--table-u) * 8);
+    width: 7.5em;
+    height: 4.9em;
+    padding: .48em .55em;
+    border-width: calc(var(--table-u) * 1.6);
+    border-inline-start-width: .22em;
+  }
+
+  .tenpai-indicator__value {
+    font-size: 1.9em;
+  }
+}
