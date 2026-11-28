@@ -345,7 +345,7 @@ test('the worker estimates paired outcomes before and after the same decision', 
   await board.getByRole('button', { name: '候補を比較', exact: true }).click();
   const panel = page.locator('.coach-panel');
   await panel.getByRole('button', { name: /四筒.*テンパイ.*最大4枚/ }).click();
-  await panel.getByText('期待値を詳しく比較', { exact: true }).click();
+  await panel.getByText('得点の期待値', { exact: true }).click();
   const estimate = panel.getByRole('region', { name: '推定局収支' });
   await estimate.getByRole('button', { name: '期待値を試算（128世界）' }).click();
   await estimate.getByRole('button', { name: '試算を取り消す' }).click();
@@ -354,6 +354,14 @@ test('the worker estimates paired outcomes before and after the same decision', 
   await expect(estimate.getByText('比較した候補の中で · 128世界')).toBeAttached({ timeout: 14_000 });
   await estimate.getByRole('button', { name: '追加解析（1,024世界）' }).click();
   await expect(estimate.getByText('比較した候補の中で · 1,024世界')).toBeAttached({ timeout: 65_000 });
+  const balances = estimate.getByRole('list', { name: '候補ごとの収支期待値' });
+  await expect(balances.getByRole('listitem')).toHaveCount(2);
+  const values = await balances.locator('[data-estimate-balance]').evaluateAll(items => items.map(item => {
+    const data = (item as HTMLElement).dataset;
+    return { gain: Number(data.gain), loss: Number(data.loss), net: Number(data.net), score: data.score };
+  }));
+  expect(values.every(({ gain, loss, net }) => gain >= 0 && loss >= 0 && gain - loss === net)).toBe(true);
+  expect(values.every(({ score }) => score === 'held' || (Number(score) >= 0 && Number(score) <= 100))).toBe(true);
   const range = estimate.locator('.estimate-range').first();
   await expect(range).toHaveAttribute('aria-label', /約95％の区間/);
   const description = await range.getAttribute('aria-label');
@@ -436,7 +444,9 @@ test('continuous play reaches the final ranking and can reopen the result', asyn
   const start = startDialog(page);
   await start.getByRole('button', { name: '四人東風を始める' }).click();
   const ranking = page.getByRole('list', { name: '最終順位' });
-  const next = page.getByRole('button', { name: '次局へ' });
+  // The previous result may still be visible while its transition is being
+  // saved. Do not queue a second click on a disabled button about to unmount.
+  const next = page.getByRole('button', { name: '次局へ', exact: true }).and(page.locator(':enabled'));
   const win = page.locator('button.action-chip--ron:enabled, button.action-chip--tsumo:enabled');
   const pass = page.locator('button.action-chip--pass:enabled');
   const discard = page.locator('button[data-tile-id]:enabled');
@@ -449,6 +459,7 @@ test('continuous play reaches the final ranking and can reopen the result', asyn
     if (await ranking.isVisible()) break;
     if (await next.isVisible()) {
       await next.click();
+      await expect(next).toHaveCount(0);
       rounds++;
     } else if (await win.count()) {
       await win.first().click();

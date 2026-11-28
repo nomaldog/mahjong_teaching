@@ -1,3 +1,25 @@
+.estimate-disclosure {
+  margin-bottom: .52em;
+  border: 1px solid #83ded47d;
+  border-left: .17em solid #7ae4d2;
+  border-radius: .46em;
+  background: #163d48;
+}
+.estimate-disclosure > summary { padding: .46em .58em; cursor: pointer; color: #d6fff4; }
+.estimate-disclosure > summary small { display: inline-block; margin-left: .55em; color: #bbdfdf; font-size: .81em; }
+.estimate-disclosure .estimate-panel { margin: 0 .35em .35em; }
+
+.estimate-balances { padding: 0; margin: .4em 0; display: grid; gap: .45em; list-style: none; }
+.estimate-balance { padding: .45em .55em; border-radius: .35em; background: #173e4e; }
+.estimate-balance > strong { display: block; color: #f5fcfd; }
+.estimate-balance dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .3em 0 0; gap: .24em .48em; }
+.estimate-balance dl > div { min-width: 0; padding-top: .19em; border-top: 1px solid #a3ccd24a; }
+.estimate-balance dt { color: #c4e0e7; font-size: .77em; }
+.estimate-balance dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.estimate-balance-gain { color: #a5f4c7; }
+.estimate-balance-loss { color: #ffc1bf; }
+.estimate-balance dd small { color: #c4e0e7; }
+
 .estimate-panel, .estimate-review {
   margin-block: .65em;
   padding: .62em;

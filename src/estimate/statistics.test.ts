@@ -3,10 +3,13 @@ import { createPracticeView } from '../coach/practice';
 import { analyzeCoach } from '../coach/analyze';
 import { estimatePosition, selectCandidates } from './position';
 import { simulate } from './rollout';
-import { summarize, wilson } from './statistics';
+import { balanceScore, summarize, wilson } from './statistics';
 import { sampleWorld } from './world';
 
-const outcome = (delta: number) => ({ delta, won: delta > 0, dealtIn: delta < 0, immediateRon: [] });
+const outcome = (delta: number) => ({
+  delta, gain: Math.max(0, delta), loss: Math.max(0, -delta), riichiPaid: 0,
+  won: delta > 0, dealtIn: delta < 0, immediateRon: [],
+});
 
 test('computes the documented paired point difference', () => {
   const actual = summarize(['A', 'B'],
@@ -14,6 +17,20 @@ test('computes the documented paired point difference', () => {
       .map(values => values.map(outcome)));
   expect(actual.candidates.map(candidate => candidate.mean)).toEqual([475, -475]);
   expect(actual.differences[0].mean).toBe(950);
+});
+
+test('reports means of paid and received points even when both occur in the same world', () => {
+  const { candidates: [estimate] } = summarize(['riichi'], [
+    [{ ...outcome(8_000), gain: 9_000, loss: 1_000, riichiPaid: 1_000 }],
+    [{ ...outcome(-5_000), gain: 0, loss: 5_000, riichiPaid: 1_000 }],
+  ]);
+  expect(estimate).toMatchObject({ gainMean: 4_500, lossMean: 3_000, riichiPaidMean: 1_000, mean: 1_500 });
+  expect(estimate.gainMean - estimate.lossMean).toBe(estimate.mean);
+});
+
+test('maps net points monotonically onto a bounded score with a neutral midpoint', () => {
+  const nets = [-Number.MAX_VALUE, -8_000, -4_000, 0, 4_000, 8_000, Number.MAX_VALUE];
+  expect(nets.map(balanceScore)).toEqual([0, 17, 25, 50, 75, 83, 100]);
 });
 
 test('identical actions have zero difference, and reversing candidates reverses the result', () => {

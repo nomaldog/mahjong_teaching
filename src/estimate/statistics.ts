@@ -1,8 +1,13 @@
 import type { CandidateEstimate, Interval, Outcome, PairedDifference } from './types';
 
-export const ESTIMATE_VERSION = 'public-worlds-v1/core-1.4.1/simple-cpu';
+export const ESTIMATE_VERSION = 'public-worlds-v2/core-1.4.1/simple-cpu';
 export const WIDTH_LIMIT = 500;
 export const PRACTICAL_DIFFERENCE = 300;
+
+/** Monotone display scale for net points, with 50 at a neutral result. */
+export function balanceScore(net: number): number {
+  return Math.round(50 + 50 * (net / (4_000 + Math.abs(net))));
+}
 
 export function wilson(count: number, n: number): Interval {
   if (!n) return { low: 0, high: 1, half: 0.5 };
@@ -45,6 +50,9 @@ export function summarize(ids: string[], worlds: Outcome[][]): {
     const dealtIn = samples.filter(value => value.dealtIn).length;
     return {
       id, ...meanInterval(samples.map(value => value.delta)), won, dealtIn,
+      gainMean: samples.reduce((sum, value) => sum + value.gain, 0) / n,
+      lossMean: samples.reduce((sum, value) => sum + value.loss, 0) / n,
+      riichiPaidMean: samples.reduce((sum, value) => sum + value.riichiPaid, 0) / n,
       immediate: samples.filter(value => value.immediateRon.length).length,
       immediateSeats: Array.from({ length: 4 }, (_, seat) =>
         samples.filter(value => value.immediateRon.some(ron => ron === seat)).length),

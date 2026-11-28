@@ -31,6 +31,10 @@ export interface World {
 
 export interface Outcome {
   delta: number;
+  gain: number;
+  /** Positive magnitude of points paid, including new own riichi deposits. */
+  loss: number;
+  riichiPaid: number;
   won: boolean;
   dealtIn: boolean;
   immediateRon: Seat[];
@@ -56,6 +60,10 @@ export type Interval = { low: number; high: number; half: number };
 export interface CandidateEstimate {
   id: string;
   mean: number;
+  gainMean: number;
+  lossMean: number;
+  /** Portion of lossMean attributable to riichi deposits paid in the rollout. */
+  riichiPaidMean: number;
   interval: Interval;
   won: number;
   dealtIn: number;

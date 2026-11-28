@@ -3,8 +3,8 @@ import { analyzeCoach } from '../coach/analyze';
 import type { CoachAnalysis } from '../coach/types';
 import type { EstimateMessage } from '../estimate/estimate.worker';
 import { selectCandidates } from '../estimate/position';
-import { ESTIMATE_VERSION, PRACTICAL_DIFFERENCE, WIDTH_LIMIT } from '../estimate/statistics';
-import type { Budget, EstimatePosition, EstimateResult, PairedDifference, ReviewItem } from '../estimate/types';
+import { balanceScore, ESTIMATE_VERSION, PRACTICAL_DIFFERENCE, WIDTH_LIMIT } from '../estimate/statistics';
+import type { Budget, CandidateEstimate, EstimatePosition, EstimateResult, PairedDifference, ReviewItem } from '../estimate/types';
 import { tileName } from './Tile';
 import './estimate-panel.css';
 
@@ -15,6 +15,7 @@ const signed = (value: number) => {
   const rounded = Math.round(value / 100) * 100 || 0;
   return `${rounded > 0 ? '+' : ''}${points.format(rounded)}`;
 };
+const exact = (value: number) => `${value > 0 ? '+' : ''}${points.format(value || 0)}点`;
 
 type Job = { key: string; status: 'running' | 'cancelled' | 'failed' | 'done'; n?: number; target?: number; result?: EstimateResult };
 
@@ -43,6 +44,26 @@ function Difference({ pair, labels }: { pair: PairedDifference; labels: Map<stri
         ? 'モデル内の和了・放銃と局収支にトレードオフがあります。推奨は保留。'
         : `比較した基準モデルでは${labels.get(direction === 1 ? pair.a : pair.b)}の局収支が高め`}</b>
     </>}
+  </li>;
+}
+
+function Balance({ candidate, label }: { candidate: CandidateEstimate; label?: string }) {
+  const gain = Math.round(candidate.gainMean);
+  const loss = Math.round(candidate.lossMean);
+  const net = gain - loss;
+  const held = candidate.interval.half > WIDTH_LIMIT;
+  const score = held ? null : balanceScore(candidate.mean);
+  return <li className="estimate-balance" data-estimate-balance={candidate.id} data-gain={gain} data-loss={loss}
+    data-net={net} data-score={score ?? 'held'}>
+    <strong>{label}</strong>
+    <dl>
+      <div><dt>獲得期待</dt><dd className="estimate-balance-gain">{exact(gain)}</dd></div>
+      <div><dt>支払い期待</dt><dd className="estimate-balance-loss">{exact(-loss)}</dd></div>
+      <div><dt>差し引き</dt><dd>{exact(net)}</dd></div>
+      <div><dt>収支スコア</dt><dd>{score === null ? '保留' : <><b>{score}</b><small> / 100</small></>}</dd></div>
+    </dl>
+    {candidate.riichiPaidMean > 0 && <small className="estimate-note">支払いのうち立直供託 {exact(-Math.round(candidate.riichiPaidMean))}</small>}
+    {held && <small className="estimate-hold">試算のばらつきが大きく、順位付けは保留。</small>}
   </li>;
 }
 
@@ -112,9 +133,9 @@ export default function EstimatePanel({ position, analysis, selectedId, reviewin
 
   if (candidates.length < 2) return null;
   const result = current?.result;
-  return <section className="estimate-panel" aria-label="推定局収支">
-    <div className="estimate-heading"><h3>推定局収支</h3><span>基準CPUで局末まで</span></div>
-    <p className="estimate-note">候補を同じ仮想の牌山で比較します。勝率や実際の山の予測ではありません。</p>
+  const panel = <section className="estimate-panel" aria-label="推定局収支">
+    <div className="estimate-heading"><h3>1局の点数の期待値</h3><span>基準CPUモデル</span></div>
+    <p className="estimate-note">和了・流局で得る点と、放銃・立直などで支払う点を、同じ仮想局で比較します。</p>
     <div className="estimate-actions">
       {current?.status === 'running'
         ? <button type="button" onClick={() => { stop(); setJob({ key, status: 'cancelled' }); }}>試算を取り消す</button>
@@ -123,7 +144,7 @@ export default function EstimatePanel({ position, analysis, selectedId, reviewin
           {(reviewing || !!current) && <button type="button" onClick={() => start('deep')}>追加解析（1,024世界）</button>}
         </>}
     </div>
-    {current?.status === 'running' && <p className="estimate-note" role="status">計算中 {current.n}/{current.target}世界。打牌はそのまま確定できます。</p>}
+    {current?.status === 'running' && <p className="estimate-note" role="status">計算中 {current.n}/{current.target}世界</p>}
     {current?.status === 'cancelled' && <p className="estimate-note" role="status">試算を取り消しました。</p>}
     {current?.status === 'failed' && <p className="estimate-note" role="status">試算を開始できませんでした。打牌・比較は続けられます。</p>}
     {result?.status === 'held' && <p className="estimate-hold" role="status">
@@ -131,14 +152,17 @@ export default function EstimatePanel({ position, analysis, selectedId, reviewin
     </p>}
     {result?.status === 'complete' && <div className="estimate-result">
       <p role="status">比較した候補の中で · {points.format(result.n)}世界</p>
-      <ul className="estimate-pairs">{result.differences.map(pair =>
+      <ul className="estimate-balances" aria-label="候補ごとの収支期待値">
+        {result.candidates.map(candidate => <Balance key={candidate.id} candidate={candidate} label={labels.get(candidate.id)} />)}
+      </ul>
+      <p className="estimate-note">収支スコアは差し引き平均を0〜100に換算。±0点なら50、+4,000点なら75です。終局で1位になる確率ではありません。</p>
+      <ul className="estimate-pairs" aria-label="同じ局面条件での候補差">{result.differences.map(pair =>
         <Difference key={`${pair.a}:${pair.b}`} pair={pair} labels={labels} />)}</ul>
       <details className="coach-detail">
-        <summary>各候補の局収支とモデル内の和了・放銃</summary>
+        <summary>モデル内での和了・放銃の件数</summary>
         <ul className="estimate-samples">
           {result.candidates.map(candidate => <li key={candidate.id}>
             <b>{labels.get(candidate.id)}</b>
-            <span>{candidate.interval.half > WIDTH_LIMIT ? '局収支は推定幅が大きいため非表示' : `局収支 ${signed(candidate.mean)}点`}</span>
             <small>和了 {candidate.won}件／局末までに放銃 {candidate.dealtIn}件／最初の一手で放銃 {candidate.immediate}件</small>
             <small>最初の一手でロンした相手：
               {position.players.filter(player => player.seat !== position.human).map(player =>
@@ -150,6 +174,10 @@ export default function EstimatePanel({ position, analysis, selectedId, reviewin
       <p className="estimate-note">件数はモデル内の観測。確率としての校正は未確認です。区間は試行のばらつきで、モデルの仮定の誤差は含みません。</p>
     </div>}
   </section>;
+  return reviewing ? panel : <details className="estimate-disclosure">
+    <summary><b>得点の期待値</b><small>獲得・支払い・差し引き</small></summary>
+    {panel}
+  </details>;
 }
 
 export function ReviewEstimates({ items }: { items: ReviewItem[] }) {

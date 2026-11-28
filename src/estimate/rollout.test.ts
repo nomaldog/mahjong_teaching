@@ -82,9 +82,27 @@ describe('candidate rollout through the live mahjong rules', () => {
   it('settles both rons and does not charge a declaration stick on the winning discard', () => {
     const { position, world } = createFixture(handWaitingRed, [{ code: 'z7' }], 0, [ordinary.action, declare.action], 1, 2);
     const plain = simulate(position, world, ordinary);
-    expect(plain).toMatchObject({ won: false, dealtIn: true, immediateRon: [1, 2] });
+    expect(plain).toMatchObject({ won: false, dealtIn: true, immediateRon: [1, 2], gain: 0, riichiPaid: 0 });
     expect(plain!.delta).toBeLessThan(0);
+    expect(plain!.loss).toBe(-plain!.delta);
     expect(simulate(position, world, declare)).toEqual(plain);
+  });
+
+  it('counts an accepted own riichi stick as paid even when the same branch wins it back', () => {
+    const hands: World['hands'] = [
+      handWaitingRed[0],
+      codes('m111223344p789z1'),
+      codes('m122334455p223z2'),
+      codes('p111446677s123z3'),
+    ];
+    const { position, world } = createFixture(hands, [{ code: 'z7' }], 0, [ordinary.action, declare.action]);
+    const next = ['z7', 'z7', 'z6', 'z5'];
+    next.forEach(code => take(world.live, code));
+    world.live.unshift(...next);
+    const outcome = simulate(position, world, declare);
+    expect(outcome).toMatchObject({ won: true, loss: 1_000, riichiPaid: 1_000 });
+    expect(outcome!.gain).toBe(outcome!.delta + 1_000);
+    expect(simulate(position, world, ordinary)).toMatchObject({ won: true, loss: 0, riichiPaid: 0 });
   });
 
   it('replays a prior declaration discard into furiten and never rons on that genbutsu', () => {
@@ -112,7 +130,43 @@ describe('candidate rollout through the live mahjong rules', () => {
     }
     const { position, world } = createFixture(hands, pool.slice(0, 70).map((code, i) => ({ code, discarded: i < 69 })), 1, [ordinary.action]);
     expect(position.remaining).toBe(0);
-    expect(simulate(position, world, ordinary)).toEqual({ delta: 3000, won: false, dealtIn: false, immediateRon: [] });
+    expect(simulate(position, world, ordinary)).toEqual({
+      delta: 3000, gain: 3000, loss: 0, riichiPaid: 0, won: false, dealtIn: false, immediateRon: [],
+    });
+  });
+
+  it('does not net out simultaneous nagashi mangan awards before measuring credits and debits', () => {
+    const terminalOrHonor = /^(z|[mps][19])/;
+    const pool = tiles();
+    const simple = pool.filter(code => !terminalOrHonor.test(code));
+    const outside = pool.filter(code => terminalOrHonor.test(code));
+    const hands: World['hands'] = [simple.splice(0, 13), simple.splice(0, 13), simple.splice(0, 13), simple.splice(0, 13)];
+    const draws = Array.from({ length: 70 }, (_, index) => ({
+      code: index % 4 < 2 ? outside.shift()! : (simple.shift() ?? outside.shift())!,
+      discarded: index < 69,
+    }));
+    const { position, world } = createFixture(hands, draws, 1, [ordinary.action]);
+    expect(simulate(position, world, ordinary)).toMatchObject({ delta: 4_000, gain: 8_000, loss: 4_000, riichiPaid: 0 });
+  });
+
+  it('includes a carried-table deposit awarded by the core at match end', () => {
+    const terminalOrHonor = /^(z|[mps][19])/;
+    const pool = tiles();
+    const simple = pool.filter(code => !terminalOrHonor.test(code));
+    const outside = pool.filter(code => terminalOrHonor.test(code));
+    // The dealer must be noten to advance past East 4 on the exhaustive draw.
+    const east = codes('m22468p2468s2468');
+    east.forEach(code => take(simple, code));
+    expect(Majiang.Util.xiangting(new Majiang.Shoupai(east))).toBeGreaterThan(0);
+    const hands: World['hands'] = [east, simple.splice(0, 13), simple.splice(0, 13), simple.splice(0, 13)];
+    const draws = Array.from({ length: 70 }, (_, index) => ({
+      code: index % 4 === 1 ? outside.shift()! : (simple.shift() ?? outside.shift())!,
+      discarded: index < 69,
+    }));
+    const { position, world } = createFixture(hands, draws, 1, [ordinary.action], 0, 2);
+    expect(simulate({ ...position, round: 4 }, world, ordinary)).toMatchObject({
+      delta: 10_000, gain: 10_000, loss: 0, riichiPaid: 0,
+    });
   });
 
   it('rejects a mismatching public history and a non-legal candidate', () => {

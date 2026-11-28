@@ -366,6 +366,7 @@ export default function CoachPanel({ view, analysis, selectedActionId, mode, onE
       </button>
     </header>
     <div className="coach-body">
+      {!isQuestion && estimate}
       {isQuestion ? <>
         <p className="coach-question">{question(view)}</p>
         <button className="coach-primary" type="button" onClick={onExplain}>候補を比較</button>
@@ -378,10 +379,6 @@ export default function CoachPanel({ view, analysis, selectedActionId, mode, onE
           calls={analysis.calls} visibility={analysis.visibility} selectedActionId={selectedActionId} onCompare={onCompare} />}
         {!analysis.discards.length && !analysis.calls.length && <p className="coach-note">この手番に比較できる候補はありません。</p>}
       </> : <p className="coach-note" role="status">この局面の比較を表示できません。対局は続けられます。</p>}
-      {!isQuestion && estimate && <details className="coach-detail">
-        <summary>期待値を詳しく比較</summary>
-        {estimate}
-      </details>}
     </div>
   </aside>;
 }

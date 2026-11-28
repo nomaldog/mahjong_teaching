@@ -11,7 +11,9 @@ const SEATS = [0, 1, 2, 3] as const;
 const TILE = /^[mps][0-9]$|^z[1-7]$/;
 type CoreDraw = { l: number; p: string };
 type CoreMeld = { l: number; m: string };
-type CoreWin = { l: number; baojia: number | null };
+type CoreSettlement = { fenpei: number[] };
+type CoreWin = CoreSettlement & { l: number; baojia: number | null };
+type CoreDrawSettlement = CoreSettlement & { name: string };
 
 const invariant = (valid: unknown) => {
   if (!valid) throw new Error('The proposed history and the public position do not match');
@@ -191,6 +193,7 @@ export function simulate(position: EstimatePosition, world: World, candidate: Ca
     const seatByWind = SEATS.map(wind => snapshots.find(player => player.wind === wind)?.seat!);
     invariant(new Set(seatByWind).size === 4 && seatByWind.every(seat => SEATS.includes(seat)));
     const windOf = (seat: Seat) => snapshots[seat].wind;
+    const humanWind = windOf(human);
     const { scores, sticks } = beforeRoundFinances(position, snapshots);
     const rule = jantamaRule();
     const wall = prepareWall(position, world, seatByWind, rule);
@@ -203,6 +206,14 @@ export function simulate(position: EstimatePosition, world: World, candidate: Ca
     let finish = false;
     let win = false;
     let dealIn = false;
+    let gain = 0;
+    let loss = 0;
+    let riichiPaid = 0;
+    const recordTransfer = (points: number) => {
+      invariant(Number.isSafeInteger(points));
+      if (points > 0) gain += points;
+      else loss -= points;
+    };
     const immediateRon: Seat[] = [];
     let directChance: 'not-yet' | 'open' | 'closed' = 'not-yet';
     const initialKind = candidate.action.kind;
@@ -237,7 +248,12 @@ export function simulate(position: EstimatePosition, world: World, candidate: Ca
     game.last = () => {
       invariant(!playback);
       finish = true;
+      const before = game.model.defen[human];
       settle();
+      // The core can award unused table deposits when this hand ends the match.
+      const remnant = game.model.defen[human] - before;
+      invariant(!remnant || (game._status === 'jieju' && remnant === 1000 * game.model.lizhibang));
+      recordTransfer(remnant);
     };
 
     let cursor = 0;
@@ -281,6 +297,22 @@ export function simulate(position: EstimatePosition, world: World, candidate: Ca
           }
         }
         const won = entry.hule as CoreWin | undefined;
+        const drawn = entry.pingju as CoreDrawSettlement | undefined;
+        if (drawn?.name === '流し満貫') {
+          // Core emits one combined transfer for all nagashi qualifiers. A
+          // player can receive their own and pay another's in the same draw.
+          let net = 0;
+          for (const winner of SEATS) {
+            if (!game.model.he[winner]._pai.every(tile => !/[+=-]$/.test(tile) && /^(z|[mps][19])/.test(tile))) continue;
+            const points = winner === humanWind ? (winner === 0 ? 12_000 : 8_000)
+              : (winner === 0 || humanWind === 0 ? -4_000 : -2_000);
+            recordTransfer(points);
+            net += points;
+          }
+          invariant(net === drawn.fenpei[humanWind]);
+        } else if (won || drawn) {
+          recordTransfer((won ?? drawn)!.fenpei[humanWind]);
+        }
         if (won) {
           if (seatByWind[won.l] === human) win = true;
           if (won.baojia != null && seatByWind[won.baojia] === human) {
@@ -345,7 +377,19 @@ export function simulate(position: EstimatePosition, world: World, candidate: Ca
     repliesAtPosition(game, cpus, last, windOf);
     game._reply[human] = reply;
     playback = false;
-    for (let step = 0; !finish && step < 700; step++) game.next();
+    for (let step = 0; !finish && step < 700; step++) {
+      const ownDiscardPending = game._status === 'dapai' && game.model.lunban === humanWind;
+      const before = game.model.defen[human];
+      game.next();
+      if (ownDiscardPending) {
+        // A declaration discard only costs a stick if it survives the ron
+        // window. Its acceptance precedes a separate settlement reply.
+        const paid = before - game.model.defen[human];
+        invariant(paid === 0 || paid === 1_000);
+        riichiPaid += paid;
+        recordTransfer(-paid);
+      }
+    }
     if (!finish) return null;
     const beforeTotal = snapshots.reduce((sum, player) => sum + player.score, position.sticks * 1000);
     // Core allocates carried sticks to first place in jieju, but keeps the
@@ -354,7 +398,8 @@ export function simulate(position: EstimatePosition, world: World, candidate: Ca
       game._status === 'jieju' ? 0 : game.model.lizhibang * 1000);
     invariant(beforeTotal === afterTotal);
     const delta = game.model.defen[human] - snapshots[human].score;
-    return Number.isFinite(delta) ? { delta, won: win, dealtIn: dealIn, immediateRon } : null;
+    invariant(gain - loss === delta);
+    return { delta, gain, loss, riichiPaid, won: win, dealtIn: dealIn, immediateRon };
   } catch {
     // The worker may try another independently proposed history. Such a
     // failure is counted as a rejected whole world, not a zero-point result.
