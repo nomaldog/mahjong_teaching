@@ -1,20 +1,68 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
-async function openFromEast(page: Page) {
-  await page.addInitScript(() => {
+async function openFromEast(page: Page, matchSeed = 19375) {
+  await page.addInitScript(seed => {
     const random = crypto.getRandomValues.bind(crypto);
     crypto.getRandomValues = (typedArray) => {
       if (typedArray instanceof Uint32Array && typedArray.length === 2) {
-        typedArray.set([19375, 0]);
+        typedArray.set([seed, 0]);
         return typedArray;
       }
       return random(typedArray);
     };
-  });
+  }, matchSeed);
   await page.goto('./');
 }
 
-test('first visit, human decision, and durable resume at the Pages subpath', async ({ page, context }) => {
+const startDialog = (page: Page) => page.getByRole('dialog', { name: '四人東風', exact: true });
+const menuButton = (page: Page) => page.getByRole('button', { name: '対局メニュー', exact: true });
+const menuDialog = (page: Page) => page.getByRole('dialog', { name: '対局メニュー', exact: true });
+const decisionBoard = (page: Page) => page.locator('.mahjong-board[data-decision-id]:not([data-decision-id=""])');
+const enabledTiles = (page: Page) => page.locator('button[data-tile-id]:enabled');
+const activate = (button: Locator, touch: boolean) => touch ? button.tap() : button.click();
+
+async function startEast(page: Page, touch = false, matchSeed?: number) {
+  await openFromEast(page, matchSeed);
+  await activate(startDialog(page).getByRole('button', { name: '四人東風を始める' }), touch);
+  await expect(enabledTiles(page).first()).toBeVisible();
+}
+
+async function checkPlayfield(page: Page, touch: boolean) {
+  const layout = await page.evaluate(() => {
+    const board = document.querySelector<HTMLElement>('.mahjong-board')!;
+    const bounds = board.getBoundingClientRect();
+    const targets = [...board.querySelectorAll<HTMLButtonElement>('button[data-tile-id]')];
+    const width = document.documentElement.clientWidth;
+    const height = document.documentElement.clientHeight;
+    const within = (rect: DOMRect) => rect.left >= -1 && rect.top >= -1 &&
+      rect.right <= width + 1 && rect.bottom <= height + 1 &&
+      rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 &&
+      rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
+    const rectangles = targets.map(target => target.getBoundingClientRect());
+    return {
+      corners: [bounds.left, bounds.top, width - bounds.right, height - bounds.bottom],
+      targetCount: targets.length,
+      tilesFit: rectangles.every(within),
+      minTileWidth: Math.min(...rectangles.map(rect => rect.width)),
+      minTileHeight: Math.min(...rectangles.map(rect => rect.height)),
+      pageFits: document.documentElement.scrollWidth <= width + 1 &&
+        document.documentElement.scrollHeight <= height + 1,
+      tilesUncovered: rectangles.every((rect, index) => {
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return hit?.closest('button') === targets[index];
+      }),
+    };
+  });
+  for (const gap of layout.corners) expect(Math.abs(gap)).toBeLessThanOrEqual(2);
+  expect(layout.targetCount).toBe(14);
+  expect(layout.pageFits).toBe(true);
+  expect(layout.tilesFit).toBe(true);
+  expect(layout.tilesUncovered).toBe(true);
+  expect(layout.minTileWidth).toBeGreaterThanOrEqual(touch ? 24 : 48);
+  expect(layout.minTileHeight).toBeGreaterThanOrEqual(touch ? 44 : 64);
+}
+
+test('first visit, human decision, and durable resume at the Pages subpath', async ({ page, context, isMobile }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => {
@@ -22,20 +70,22 @@ test('first visit, human decision, and durable resume at the Pages subpath', asy
   });
   await openFromEast(page);
   await expect(page).toHaveTitle('麻雀検討卓');
-  await page.getByRole('button', { name: '四人東風を始める' }).click();
+  await expect(page.locator('main.table-stage > section.mahjong-board')).toBeVisible();
+  await activate(startDialog(page).getByRole('button', { name: '四人東風を始める' }), isMobile);
+  await expect(startDialog(page)).toBeHidden();
 
-  const tiles = page.locator('button[data-tile-id]:enabled');
+  const tiles = enabledTiles(page);
   const river = page.getByTestId('human-river');
   const discards = river.locator('.river-tile');
-  const decision = page.locator('[data-decision-id]:not([data-decision-id=""])');
+  const decision = decisionBoard(page);
   await expect(tiles.first()).toBeVisible({ timeout: 15_000 });
   const firstDecision = await decision.getAttribute('data-decision-id');
   const chosenTile = (await tiles.first().getAttribute('data-tile-id'))!;
   const button = page.locator(`button[data-tile-id="${chosenTile}"]`);
   const before = await discards.count();
-  await button.click();
+  await activate(button, isMobile);
   await expect(discards).toHaveCount(before);
-  await button.click();
+  await activate(button, isMobile);
   await expect(discards).toHaveCount(before + 1);
   await expect.poll(async () => {
     return (await decision.count()) ? decision.getAttribute('data-decision-id') : null;
@@ -47,48 +97,119 @@ test('first visit, human decision, and durable resume at the Pages subpath', asy
   const savedRiver = await river.innerHTML();
   const reopened = await context.newPage();
   await reopened.goto('./');
-  await reopened.getByRole('button', { name: '続きから' }).click();
-  await expect(reopened.locator('[data-decision-id]:not([data-decision-id=""])')).toHaveAttribute('data-decision-id', savedId!);
+  await activate(startDialog(reopened).getByRole('button', { name: '続きから' }), isMobile);
+  await expect(decisionBoard(reopened)).toHaveAttribute('data-decision-id', savedId!);
   await expect.poll(() => reopened.getByTestId('human-river').innerHTML()).toBe(savedRiver);
   await expect(page.getByText('別のタブで対局を開いたため', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: '開始画面へ戻る' }).click();
-  await expect(page.getByRole('button', { name: '続きから' })).toBeEnabled();
+  await activate(menuButton(page), isMobile);
+  await activate(menuDialog(page).getByRole('button', { name: '対局を中断' }), isMobile);
+  await expect(startDialog(page).getByRole('button', { name: '続きから' })).toBeEnabled();
   expect(errors).toEqual([]);
 });
 
-test('new match fits the viewport', async ({ page }, testInfo) => {
-  await openFromEast(page);
-  await page.getByRole('button', { name: '四人東風を始める' }).click();
-  await expect(page.locator('button[data-tile-id]:enabled').first()).toBeVisible();
-  const layout = await page.evaluate(() => {
-    const tiles = [...document.querySelectorAll<HTMLButtonElement>('button[data-tile-id]')];
-    const board = document.querySelector('.mahjong-board')!.getBoundingClientRect();
-    const first = tiles[0].getBoundingClientRect();
-    const last = tiles.at(-1)!.getBoundingClientRect();
-    return {
-      width: document.documentElement.clientWidth,
-      scrollWidth: document.documentElement.scrollWidth,
-      lastTile: last.bottom,
-      tilesFit: first.left >= board.left && last.right <= board.right,
-      height: window.innerHeight,
-      size: last.width,
-      touchHeight: last.height,
-    };
-  });
+test('new match fills the viewport with no external controls', async ({ page, isMobile }, testInfo) => {
+  await startEast(page, isMobile);
+  await expect(page.locator('.app-header, .mobile-pane-switch, .board-status, .table-heading')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '卓を見る' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '操作を選ぶ' })).toHaveCount(0);
+  await expect(page.locator('.mahjong-board').getByRole('button', { name: '対局メニュー' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('table.png') });
-  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width);
-  expect(layout.tilesFit).toBe(true);
-  expect(layout.lastTile).toBeLessThanOrEqual(layout.height);
-  expect(layout.size).toBeGreaterThanOrEqual(24);
-  expect(layout.touchHeight).toBeGreaterThanOrEqual(44);
+  await checkPlayfield(page, isMobile);
+});
+
+test('touch layout remains playable when rotated mid-selection', async ({ page, isMobile }, testInfo) => {
+  test.skip(!isMobile, 'Rotation is checked in the touch project.');
+  await startEast(page, true);
+  const choice = (await enabledTiles(page).last().getAttribute('data-tile-id'))!;
+  const chosenTile = page.locator(`button[data-tile-id="${choice}"]`);
+  const river = page.getByTestId('human-river').locator('.river-tile');
+  await chosenTile.tap();
+  await expect(chosenTile).toHaveAttribute('aria-pressed', 'true');
+  await expect(river).toHaveCount(0);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(chosenTile).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: testInfo.outputPath('landscape-table.png') });
+  await checkPlayfield(page, true);
+  await expect(river).toHaveCount(0);
+  await chosenTile.tap();
+  await expect(river).toHaveCount(1);
+});
+
+test('in-table menu closes without committing the selected tile', async ({ page, isMobile }) => {
+  await startEast(page, isMobile);
+  const tile = enabledTiles(page).first();
+  const discard = page.getByTestId('human-river').locator('.river-tile');
+  const confirm = page.locator('.mahjong-board .action-chip--confirm');
+  await expect(confirm).toHaveCount(0);
+  await activate(tile, isMobile);
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  await expect(confirm).toHaveAccessibleName(/を切る$/);
+  await activate(menuButton(page), isMobile);
+  await expect(menuDialog(page)).toBeVisible();
+  await expect(menuDialog(page).getByRole('button', { name: '対局を中断' })).toBeVisible();
+  if (isMobile) await menuDialog(page).getByRole('button', { name: '閉じる', exact: true }).tap();
+  else await page.keyboard.press('Escape');
+  await expect(menuDialog(page)).toBeHidden();
+  if (!isMobile) await expect(menuButton(page)).toBeFocused();
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  await expect(discard).toHaveCount(0);
+  await activate(confirm, isMobile);
+  await expect(discard).toHaveCount(1);
+});
+
+test('call and pass appear on the touch table without hiding the hand', async ({ page, isMobile }, testInfo) => {
+  test.skip(!isMobile, 'This covers the compact touch action layout.');
+  await startEast(page, true);
+  // With the fixed East seed, the first legal discard on each of the first
+  // two decisions leads to a chi-or-pass response on decision three.
+  for (let turn = 0; turn < 2; turn++) {
+    const tile = enabledTiles(page).first();
+    const tileId = await tile.getAttribute('data-tile-id');
+    const choice = page.locator(`button[data-tile-id="${tileId}"]`);
+    const decision = await decisionBoard(page).getAttribute('data-decision-id');
+    await choice.tap();
+    await choice.tap();
+    await expect(decisionBoard(page)).not.toHaveAttribute('data-decision-id', decision!);
+  }
+
+  const actions = page.locator('.mahjong-board .table-actions');
+  const chi = actions.locator('.action-chip--chi');
+  const pass = actions.locator('.action-chip--pass');
+  await expect(chi).toBeEnabled();
+  await expect(pass).toBeEnabled();
+  const hand = page.locator('button[data-tile-id]');
+  await expect(hand).toHaveCount(13);
+  await expect(hand.first()).toBeInViewport({ ratio: 1 });
+  await expect(hand.last()).toBeInViewport({ ratio: 1 });
+  await expect(chi).toBeInViewport({ ratio: 1 });
+  await expect(pass).toBeInViewport({ ratio: 1 });
+  const responseDecision = await decisionBoard(page).getAttribute('data-decision-id');
+  await page.screenshot({ path: testInfo.outputPath('call-options.png') });
+  await pass.tap();
+  await expect(decisionBoard(page)).not.toHaveAttribute('data-decision-id', responseDecision!);
+});
+
+test('touch players can cancel riichi after choosing the declaration tile', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Touch players cannot use Escape to cancel.');
+  await startEast(page, true, 611); // This dealer's opening hand already offers riichi.
+  const actions = page.locator('.mahjong-board .table-actions');
+  const river = page.getByTestId('human-river').locator('.river-tile');
+  await actions.getByRole('button', { name: '立直', exact: true }).tap();
+  await expect(enabledTiles(page)).toHaveCount(2);
+  await enabledTiles(page).first().tap();
+  await expect(actions.locator('.action-chip--confirm')).toBeVisible();
+  await actions.getByRole('button', { name: '立直をやめる', exact: true }).tap();
+  await expect(actions.locator('.action-chip--confirm')).toHaveCount(0);
+  await expect(enabledTiles(page)).toHaveCount(14);
+  await expect(river).toHaveCount(0);
 });
 
 test('learning mode can select and confirm using only the keyboard', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Keyboard navigation is checked in the desktop project.');
   await openFromEast(page);
-  await page.getByRole('button', { name: '四人東風を始める' }).focus();
+  await startDialog(page).getByRole('button', { name: '四人東風を始める' }).focus();
   await page.keyboard.press('Enter');
-  const tiles = page.locator('button[data-tile-id]:enabled');
+  const tiles = enabledTiles(page);
   await expect(tiles.first()).toBeVisible();
   await tiles.first().focus();
   await page.keyboard.press('ArrowRight');
@@ -110,8 +231,11 @@ test('continuous play reaches the final ranking and can reopen the result', asyn
     window.setTimeout = (callback, delay, ...args) => timer(callback, delay === 220 ? 5 : delay, ...args);
   });
   await openFromEast(page);
-  await page.getByRole('button', { name: /^通常操作/ }).click();
-  await page.getByRole('button', { name: '四人東風を始める' }).click();
+  const start = startDialog(page);
+  const normalMode = start.getByRole('button', { name: /^通常操作/ });
+  if (!(await normalMode.isVisible())) await start.getByText('対局設定', { exact: true }).click();
+  await normalMode.click();
+  await start.getByRole('button', { name: '四人東風を始める' }).click();
   const ranking = page.getByRole('list', { name: '最終順位' });
   const next = page.getByRole('button', { name: '次局へ' });
   const win = page.locator('button.action-chip--ron:enabled, button.action-chip--tsumo:enabled');
@@ -139,6 +263,6 @@ test('continuous play reaches the final ranking and can reopen the result', asyn
   expect(rounds).toBeGreaterThan(0);
   const summary = await ranking.innerText();
   await page.reload();
-  await page.getByRole('button', { name: '続きから' }).click();
+  await startDialog(page).getByRole('button', { name: '続きから' }).click();
   await expect(ranking).toHaveText(summary, { useInnerText: true });
 });

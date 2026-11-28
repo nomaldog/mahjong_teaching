@@ -8,7 +8,7 @@ import GameScreen from './ui/GameScreen';
 
 const INITIAL_LEVELS: Levels = ['beginner', 'beginner', 'beginner', 'beginner'];
 const SAVE_ERROR = 'この対局を保存できません。このまま打てますが、変更は再読み込み後に引き継がれません。';
-const CONFLICT = '別のタブで対局を開いたため、この卓の操作を停止しました。最初の画面から「続きから」を選ぶと再開できます。';
+const CONFLICT = '別のタブで対局を開いたため、この卓の操作を停止しました。対局メニューで中断し、「続きから」を選ぶと再開できます。';
 const CPU_PAUSE = 220;
 
 interface Session {
@@ -54,6 +54,7 @@ export default function App() {
   const database = useRef<IDBDatabase | null>(null);
   const session = useRef<Session | null>(null);
   const locked = useRef(false);
+  const leaving = useRef(false);
   const blocked = useRef(false);
   const pause = useRef(0);
   const [view, setView] = useState<MatchView | null>(null);
@@ -62,6 +63,7 @@ export default function App() {
   const [busy, setBusy] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [visible, setVisible] = useState(!document.hidden);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -127,7 +129,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!view || view.phase !== 'playing' || view.decision || busy || !visible) return;
+    if (!view || view.phase !== 'playing' || view.decision || busy || !visible || paused) return;
     const timer = setTimeout(() => {
       if (blocked.current || locked.current || document.hidden) return;
       run(async () => {
@@ -140,18 +142,21 @@ export default function App() {
       });
     }, pause.current);
     return () => clearTimeout(timer);
-  }, [view, busy, visible]);
+  }, [view, busy, visible, paused]);
 
   function run(operation: () => Promise<void>) {
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
     void operation().catch(() => {
-      setNotice('対局を進められませんでした。最初の画面から、保存できた位置で再開してください。');
+      setNotice(session.current
+        ? '対局を進められませんでした。対局メニューで中断し、「続きから」を選んでください。'
+        : '対局を開始できませんでした。保存した対局があれば「続きから」を選べます。');
       blocked.current = true;
     }).finally(() => {
       locked.current = false;
-      setBusy(blocked.current);
+      if (leaving.current) home();
+      else setBusy(blocked.current);
     });
   }
 
@@ -235,12 +240,17 @@ export default function App() {
   }
 
   function home() {
-    if (locked.current) return;
+    if (locked.current) {
+      leaving.current = true;
+      return;
+    }
+    leaving.current = false;
     session.current = null;
     blocked.current = false;
     setBusy(false);
     setNotice(null);
     setView(null);
+    setPaused(false);
   }
 
   return <GameScreen
@@ -254,6 +264,7 @@ export default function App() {
     onAction={(decisionId, actionId) => dispatch({ type: 'action', decisionId, actionId })}
     onNext={() => dispatch({ type: 'next' })}
     onHome={home}
+    onPause={setPaused}
     onLevels={next => session.current ? dispatch({ type: 'levels', levels: next }) : setLevels(next)}
   />;
 }

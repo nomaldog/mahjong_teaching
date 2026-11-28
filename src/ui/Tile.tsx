@@ -156,15 +156,8 @@ export default function TileFace({ tile, code, concealed, sideways, className = 
     >
       {isConcealed ? (
         <svg viewBox="0 0 40 52" aria-hidden="true" focusable="false">
-          <defs>
-            <pattern id="tileBackPattern" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="8" height="8" fill="#163e3a" />
-              <path d="M0 0V8" stroke="#2f625b" strokeWidth="2" />
-            </pattern>
-          </defs>
-          <rect x="2" y="2" width="36" height="48" rx="4" fill="url(#tileBackPattern)" />
-          <rect x="4" y="4" width="32" height="44" rx="3" fill="none" stroke="#89a990" strokeWidth="1" opacity=".75" />
-          <path d="M11 26h18M20 17v18" stroke="#b5c5a7" strokeWidth="1" opacity=".5" />
+          <path d="M20 7 33 26 20 45 7 26Z" fill="none" stroke="#a1d9e2" strokeWidth="1.5" opacity=".32" />
+          <path d="M20 16 27 26 20 36 13 26Z" fill="#b5ecf4" opacity=".24" />
         </svg>
       ) : (
         <svg viewBox="0 0 40 52" aria-hidden="true" focusable="false">

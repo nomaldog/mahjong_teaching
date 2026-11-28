@@ -1,6 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const address = 'http://127.0.0.1:4173/mahjong_teaching/';
+declare const process: { env: { MAHJONG_E2E_PORT?: string } };
+
+// Override locally if a manual preview is already running on 4173.
+const previewPort = Number(process.env.MAHJONG_E2E_PORT ?? 4173);
+if (!Number.isInteger(previewPort) || previewPort < 1 || previewPort > 65535) {
+  throw new Error('MAHJONG_E2E_PORT must be a valid TCP port');
+}
+const address = `http://127.0.0.1:${previewPort}/mahjong_teaching/`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -11,7 +18,7 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['Pixel 7'], viewport: { width: 360, height: 640 } } },
   ],
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
+    command: `npm run preview -- --host 127.0.0.1 --port ${previewPort} --strictPort --bypass-lock`,
     url: address,
   },
 });
