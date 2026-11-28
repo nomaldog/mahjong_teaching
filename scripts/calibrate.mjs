@@ -2,7 +2,7 @@ import { createServer } from 'vite';
 
 // Independent live matches, not worlds drawn by the analysis sampler.
 const size = Number(process.argv[2] ?? 8);
-if (!Number.isInteger(size) || size < 2 || size > 32) throw new Error('Choose 2–32 held-out matches.');
+if (!Number.isInteger(size) || size < 2 || size > 256) throw new Error('Choose 2–256 held-out matches.');
 const vite = await createServer({
   server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   optimizeDeps: { noDiscovery: true },
@@ -17,6 +17,7 @@ try {
   const durations = [];
   let held = 0;
   for (let index = 0; index < size; index++) {
+    if (size > 32 && index % 16 === 0) console.error(`Held-out matches: ${index}/${size}`);
     const actual = createMatch({
       seed: (0xa3f182e3 + Math.imul(index, 0x1c045a77)) >>> 0, dealer: index % 4, human: 0,
       levels: Array(4).fill('intermediate'),
